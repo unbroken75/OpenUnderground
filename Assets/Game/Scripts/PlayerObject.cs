@@ -3132,7 +3132,7 @@ public class PlayerObject : MonoBehaviour
             DamageFlash flash = hurt ? mainCamera.GetComponentInChildren<DamageFlash>() : null;
             if (flash != null)
             {
-                flash.Flash(damage / 4.0f + (result == Skills.ESkillTestResult.CriticalSuccess ? 0.5f : 0.0f), damageType);
+                flash.Flash(HurtFlash(damage) + (result == Skills.ESkillTestResult.CriticalSuccess ? 0.5f : 0.0f), damageType);
             }
 
             if (shake && hurt)
@@ -3152,7 +3152,7 @@ public class PlayerObject : MonoBehaviour
 
             if (grunt && hurt)
             {
-                PlayDamageGrunt(Math.Min(0.75f + damage / 8.0f, 1.0f), flinch);
+                HurtGrunt(damage, flinch);
             }
 
             if (flinch)
@@ -3170,13 +3170,61 @@ public class PlayerObject : MonoBehaviour
 
             if (shake)
             {
-                GetComponentInChildren<ScreenShake>().Shake(flinch ? FlinchShake : 1.0f);
+                if (flinch)
+                {
+                    GetComponentInChildren<ScreenShake>().Shake(FlinchShake);
+                }
+                else
+                {
+                    HurtShake(damage);
+                }
             }
         }
     }
 
     /// <summary>How much harder the screen shakes when the player flinches (DamageFromBlow()).</summary>
     private const float FlinchShake = 1.6f;
+
+    /// <summary>
+    /// How strong a hurt looks and sounds, from 0 to 1: whole when it takes a third of the player's
+    /// maximum hit points, since few blows take half (<see cref="Utils.BlowStrength"/>). The flash was
+    /// at its most from 3 points of damage and the grunt from 2, and the shake was always the same.
+    /// </summary>
+    private static float HurtStrength(int damage)
+    {
+        return Utils.BlowStrength(damage, PlayerData.sData.vitality, 1.0f / 3.0f);
+    }
+
+    /// <summary>The red flash of a hurt, up to DamageFlash's most.</summary>
+    private static float HurtFlash(int damage)
+    {
+        return Mathf.Lerp(0.1f, 0.6f, HurtStrength(damage));
+    }
+
+    /// <summary>
+    /// The grunt of a hurt, louder the more it took. One of <see cref="MostSilentHurt"/> points or less has
+    /// none, the user's choice, 30 December 2026, unless it makes the player flinch.
+    /// </summary>
+    private void HurtGrunt(int damage, bool flinch = false)
+    {
+        if (flinch || damage > MostSilentHurt)
+        {
+            PlayDamageGrunt(Mathf.Lerp(0.25f, 1.0f, HurtStrength(damage)), flinch);
+        }
+    }
+
+    private const int MostSilentHurt = 2;
+
+    /// <summary>
+    /// The shake of a hurt, from two fifths as hard and half as long up to the whole one. The original's
+    /// grows with the points of damage up to 12, on three axes (UW.EXE 0x24cb5 (do_damage, COMBAT.C),
+    /// 0x314fd (parse_effect, PLAYMOVE.C)); the remake's roll alone and the share are the user's choice.
+    /// </summary>
+    private void HurtShake(int damage)
+    {
+        float strength = HurtStrength(damage);
+        GetComponentInChildren<ScreenShake>().Shake(Mathf.Lerp(0.4f, 1.0f, strength), Mathf.Lerp(0.5f, 1.0f, strength));
+    }
 
     /// <summary>
     /// A spell that backfires: <paramref name="dice"/>d8 taken straight off the hit points, with
@@ -3207,12 +3255,12 @@ public class PlayerObject : MonoBehaviour
         DamageFlash flash = mainCamera.GetComponentInChildren<DamageFlash>();
         if (flash != null)
         {
-            flash.Flash(damage / 4.0f, EDamageType.Damage);
+            flash.Flash(HurtFlash(damage), EDamageType.Damage);
         }
 
         Rumble(0.1f, 0.2f, 0.3f);
-        PlayDamageGrunt(Math.Min(0.75f + damage / 8.0f, 1.0f));
-        GetComponentInChildren<ScreenShake>().Shake();
+        HurtGrunt(damage);
+        HurtShake(damage);
     }
 
     /// <summary>
@@ -3238,11 +3286,11 @@ public class PlayerObject : MonoBehaviour
         DamageFlash flash = mainCamera.GetComponentInChildren<DamageFlash>();
         if (flash != null)
         {
-            flash.Flash(damage / 4.0f, EDamageType.Damage);
+            flash.Flash(HurtFlash(damage), EDamageType.Damage);
         }
 
-        PlayDamageGrunt(Math.Min(0.75f + damage / 8.0f, 1.0f));
-        GetComponentInChildren<ScreenShake>().Shake();
+        HurtGrunt(damage);
+        HurtShake(damage);
     }
 
     /// <summary>The player's death, at once: hit points to 0, then the rebirth at the sapling or the end (also Gate Travel's walled-in moonstone).</summary>

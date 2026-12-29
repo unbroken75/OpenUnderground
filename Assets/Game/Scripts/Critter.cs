@@ -9002,6 +9002,18 @@ public class Critter : UUObject
         TryDamage(damage, Skills.ESkillTestResult.Success, mask);
     }
 
+    /// <summary>
+    /// How many splats a blow makes: one for each twelfth of the creature's full hit points it took, begun
+    /// or whole, up to six at half of them (<see cref="Utils.BlowStrength"/>). A killing blow counts whole,
+    /// whatever was left. It was one a point of damage, so 6 points out of 100 bled as much as a kill.
+    /// </summary>
+    private int SplatsOfBlow(int damage)
+    {
+        return Mathf.CeilToInt(MostSplats * Utils.BlowStrength(damage, originalHp, 0.5f));
+    }
+
+    private const int MostSplats = 6;
+
     public override void TryDamage(int damage, Skills.ESkillTestResult result)
     {
         // Easy mode: increase damage done to enemies by 3/2. Kweepa's choice, not the original's: there
@@ -9017,7 +9029,7 @@ public class Critter : UUObject
         lastBlowByPlayer = false;
 
         EParticleType particleType = nextBlowSplat ?? Utils.MapRemainsToParticleType(stats.Remains, blood);
-        Utils.CreateSplats(this, particleType, damage, nextBlowPart, nextBlowPoint, nextBlowTint);
+        Utils.CreateSplats(this, particleType, SplatsOfBlow(damage), nextBlowPart, nextBlowPoint, nextBlowTint);
         nextBlowPart = null;
         nextBlowSplat = null;
         nextBlowTint = null;

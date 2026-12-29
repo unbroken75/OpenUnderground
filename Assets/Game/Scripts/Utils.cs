@@ -982,6 +982,17 @@ public class Utils
         }
     }
 
+    /// <summary>
+    /// How strong a blow looks, from 0 to 1: the share it took of the target's full hit points, whole
+    /// from <paramref name="wholeAt"/> of them on. The user's choice, 15 November 2026, and not the
+    /// original's rule, which goes by the points of damage and is at its most from 12 (UW.EXE 0x24cb5
+    /// (do_damage, COMBAT.C)): from the middle levels on nearly every blow looks the same there.
+    /// </summary>
+    public static float BlowStrength(int damage, int fullHitPoints, float wholeAt)
+    {
+        return Mathf.Clamp01(damage / (wholeAt * Mathf.Max(fullHitPoints, 1)));
+    }
+
     /// <summary>The colour the splats being made are tinted with, or none; see CreateSplats().</summary>
     private static Color? splatTint;
 
@@ -1024,13 +1035,13 @@ public class Utils
     /// The splats of a blow on a creature, tinted when <paramref name="tint"/> is given: the Poison
     /// spell's are a sickly yellow, so that they stand apart from any creature's own blood.
     /// </summary>
-    public static void CreateSplats(Critter critter, EParticleType particleType, int damage,
+    public static void CreateSplats(Critter critter, EParticleType particleType, int splats,
                                     EBodyPart? struckPart, Vector3 struckPoint, Color? tint)
     {
         splatTint = tint;
         try
         {
-            CreateSplats(critter, particleType, damage, struckPart, struckPoint);
+            CreateSplats(critter, particleType, splats, struckPart, struckPoint);
         }
         finally
         {
@@ -1039,7 +1050,7 @@ public class Utils
     }
 
     /// <summary>
-    /// Blood, sparks or chips where a creature was hurt, one splat a point of damage up to six, on
+    /// Blood, sparks or chips where a creature was hurt, <paramref name="splats"/> of them up to six, on
     /// the joints of its model near the place or, without a model, around it.
     /// With <paramref name="struckPart"/> the place is the part a blow of the player's landed on,
     /// so the blood shows where he aimed: the joints in the band of the body that part takes (below
@@ -1052,7 +1063,7 @@ public class Utils
     /// <paramref name="struckPoint"/> is where his aim met the body. Without a part, which is every
     /// other kind of harm, the place is the middle of the body.
     /// </summary>
-    public static void CreateSplats(Critter critter, EParticleType particleType, int damage,
+    public static void CreateSplats(Critter critter, EParticleType particleType, int splats,
                                     EBodyPart? struckPart = null, Vector3 struckPoint = default)
     {
         if (critter == null)
@@ -1103,7 +1114,7 @@ public class Utils
         Vector3 playerPosition = PlayerObject.Player.mainCamera.transform.position;
         Vector3 playerDirection = (playerPosition - damageCenter).normalized;
 
-        int numSplats = Mathf.Min(damage, 6);
+        int numSplats = Mathf.Min(splats, 6);
 
         if (struckPart == EBodyPart.Head)
         {
@@ -1197,7 +1208,7 @@ public class Utils
             if (struckPart == EBodyPart.Arms)
             {
                 // either arm at random, splat by splat, as many in all as one cloud would have
-                int total = Mathf.Min(damage, 9);
+                int total = Mathf.Min(splats, 9);
                 int left = 0;
                 for (int i = 0; i < total; i++)
                 {
@@ -1208,7 +1219,7 @@ public class Utils
                 CreateSplats(damageCenter + armOut, spread, fallbackSplatType, total - left);
                 return;
             }
-            CreateSplats(damageCenter, spread, fallbackSplatType, damage);
+            CreateSplats(damageCenter, spread, fallbackSplatType, splats);
             return;
         }
 

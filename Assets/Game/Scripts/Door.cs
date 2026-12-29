@@ -1201,7 +1201,7 @@ public class Door : Lockable
             EParticleType particleType = wooden ? EParticleType.WoodSplat : EParticleType.SparkSplat;
             
             // Spawn each particle with randomized position
-            int numSparks = Mathf.Min(1 + appliedDamage, 9);
+            int numSparks = SparksOfBlow(appliedDamage);
             for (int i = 0; i < numSparks; ++i)
             {
                 // 60-80% up, 25-75% across (X axis) - randomized for each particle

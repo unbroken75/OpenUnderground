@@ -21,15 +21,25 @@ public class ScreenShake : MonoBehaviour
     // How hard the current shake is, as a multiple of shakeMagnitude
     private float shakeStrength = 1.0f;
 
-    public void Shake(float strength = 1.0f)
+    /// <summary>Shakes the view, <paramref name="strength"/> times as hard and <paramref name="length"/> times as long as usual.</summary>
+    public void Shake(float strength = 1.0f, float length = 1.0f)
     {
-        shakeTimer = shakeDuration;
-        shakeStrength = strength;
+        // a scratch does not calm the shake of a heavier blow still going
+        shakeStrength = shakeTimer > 0.0f ? Mathf.Max(shakeStrength, strength) : strength;
+        shakeTimer = Mathf.Max(shakeTimer, shakeDuration * length);
         currentRoll = 0.0f; // Start from zero roll
     }
 
     private void Update()
     {
+        // With the clock stopped - the game menu, the map, a conversation - the view is level, not held
+        // at the roll it had; the shake goes on when the clock does.
+        if (Time.timeScale == 0.0f)
+        {
+            transform.localRotation = Quaternion.identity;
+            return;
+        }
+
         if (shakeTimer > 0)
         {
             // Update target roll at the specified frequency

@@ -2,6 +2,8 @@
 
 ## Next release
 
+- A blow shows how much it hurt: the blood or the sparks of a creature, and your own red flash, grunt and shake, now follow the share of the whole health it took. Six points draw a little blood from a great troll and a lot from a goblin, and a scratch no longer looks and sounds like a third of your life. On a door the sparks tell how much of the blow got through. And the flash and the tilt of a blow no longer stay on screen behind the menu or the map.
+
 - A closed door no longer keeps you safe for good: a hostile creature that is after you picks the lock if it has the skill, or strikes the door until it breaks, as in the original. At a weak door a goblin needs a minute or more and a great troll about twenty seconds, spikes hold it longer, and you hear the blows coming.
 
 - A lock you pick is heard to open as clearly as with its key.

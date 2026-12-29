@@ -24,7 +24,8 @@ public class DamageFlash : MonoBehaviour
     public void Flash(float _intensity, EDamageType damageType)
     {
         holdTime = 0.15f;
-        intensity = Mathf.Min(_intensity, 0.6f);
+        // a scratch does not dim the flash of a heavier blow still on screen
+        intensity = Mathf.Max(intensity, Mathf.Min(_intensity, 0.6f));
         vignette.enabled.Override(true);
         vignette.intensity.Override(intensity);
         Color col = damageColor;
@@ -49,6 +50,9 @@ public class DamageFlash : MonoBehaviour
 
     void Update()
     {
+        // Hidden while the clock is stopped - the game menu, the map, a conversation - and back with it.
+        vignette.enabled.Override(intensity > 0.0f && Time.timeScale > 0.0f);
+
         if (holdTime > 0.0f)
         {
             holdTime -= Time.deltaTime;

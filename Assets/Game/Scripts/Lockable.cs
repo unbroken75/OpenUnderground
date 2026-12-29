@@ -6,6 +6,17 @@ public abstract class Lockable : UUObject
     public AudioClip tryClip;
 
     /// <summary>
+    /// How many sparks or chips a blow makes on a door or on a chest's lock: three for every five points
+    /// that reach its quality, from one to nine at 15. Nearly every door and every chest starts from a
+    /// quality of 40, and its class divides the blow first, so 20 points show 9, 6, 3 or 1 from the weakest
+    /// kind of door to the one that never breaks. It was one a point and one more, at its most from 8.
+    /// </summary>
+    protected static int SparksOfBlow(int appliedDamage)
+    {
+        return Mathf.Clamp(Mathf.RoundToInt(0.6f * appliedDamage), 1, 9);
+    }
+
+    /// <summary>
     /// Whether this door or chest is locked, and its lock: the first lock (type 271) on its list, which may hold
     /// other things too, as UW.EXE 0x3831b (checkLock, USEITEMS.C) looks for it with Obj_InList. Without one there
     /// is no lock, whatever else the list holds: a portcullis of level 1 links a door trap, whose flags read as

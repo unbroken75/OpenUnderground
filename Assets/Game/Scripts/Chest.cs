@@ -37,7 +37,7 @@ public class Chest : Lockable
                 // Lock / keyhole — same basis as GetKeyholePos()
                 Vector3 lockPos = GetKeyholePos() - 0.1f * transform.right;
 
-                int numSparks = Mathf.Min(1 + appliedDamage, 9);
+                int numSparks = SparksOfBlow(appliedDamage);
                 for (int i = 0; i < numSparks; ++i)
                 {
                     Vector3 sparkPosition = lockPos;
