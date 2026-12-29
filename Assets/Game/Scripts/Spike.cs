@@ -28,6 +28,8 @@ public class Spike : UUObject
 
     public override bool SupportsStuffGridMouseSecondaryUse => false;
 
+    public override bool StaysInHandAfterUse => true;
+
     public override EEquipAction Equip()
     {
         if (Interaction.sInt == null)
@@ -49,7 +51,7 @@ public class Spike : UUObject
         }
 
         // A refused spike is kept, Use rather than Nothing: with the mouse, Nothing would throw it
-        // (Inventory.TryThrow()), and Use puts it back as it does a key used on a door.
+        // (Inventory.TryThrow()), and Use leaves it in hand for another door.
         // A door that holds all the spikes it can (a remake's limit, Door.SpikesFull).
         if (door.CanBeSpiked && door.SpikesFull)
         {
@@ -77,12 +79,18 @@ public class Spike : UUObject
             {
                 // The spike is used up, as in the original (using_punt from UW.EXE 0x36c42,
                 // SpikeDoor_seg040_662, USEITEMS.C). The cursor's use reaches here, not the
-                // Consume of Inventory.TryEquipSelection(), and the spike went back to the pack.
+                // Consume of Inventory.TryEquipSelection(), and the spike was never spent.
                 Inventory.sInv.UseUpOneAfterThrow(this);
                 return true;
             }
 
-            return r == EEquipAction.Use;
+            if (r == EEquipAction.Use)
+            {
+                Inventory.sInv.KeepInHandAfterThrow(this);
+                return true;
+            }
+
+            return false;
         }
 
         return false;

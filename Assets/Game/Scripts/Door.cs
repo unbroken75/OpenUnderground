@@ -1250,15 +1250,7 @@ public class Door : Lockable
 
     private IEnumerator ArialFree()
     {
-        PlayerObject.Player.fadeIn = false;
-
-        while (PlayerObject.Player.fade < 1.0f)
-        {
-            PlayerObject.Player.fade += Time.unscaledDeltaTime;
-            yield return null;
-        }
-
-        PlayerObject.Player.fade = 1.0f;
+        yield return PlayerObject.Player.FadeToCutscene();
 
         CutscenePlayer soliloquy = Instantiate(arialCutscene);
         while (soliloquy != null)
@@ -1275,13 +1267,7 @@ public class Door : Lockable
             Arial.sArial.gameObject.SetActive(false);
         }
 
-        while (PlayerObject.Player.fade > 0.0f)
-        {
-            PlayerObject.Player.fade -= Time.unscaledDeltaTime;
-            yield return null;
-        }
-
-        PlayerObject.Player.fade = 0.0f;
+        yield return PlayerObject.Player.FadeFromCutscene();
 
         PlayerData.sData.releasedArial = true;
 

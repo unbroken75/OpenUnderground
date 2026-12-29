@@ -156,7 +156,7 @@ public class HowMany : MonoBehaviour
     private void CancelHowMany()
     {
         if (howManyReason == EHowManyReason.Throw && Inventory.sInv != null)
-            Inventory.sInv.CancelPendingThrowCloseInventory();
+            Inventory.sInv.CancelPendingThrow();
         if (howManyReason == EHowManyReason.Trade && Inventory.sInv != null && Inventory.sInv.pendingFloatingTradeSlot >= 0
             && howManyItem != null)
         {

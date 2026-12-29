@@ -93,6 +93,8 @@ public enum EControlMask
     SaveLoad = 2048,
     Keyboard = 4096,
     Warning = 8192,
+    /// <summary>From the fade to black before a cutscene to the end of the fade after it (PlayerObject.FadeToCutscene()).</summary>
+    CutsceneFade = 16384,
 }
 
 public class Utils

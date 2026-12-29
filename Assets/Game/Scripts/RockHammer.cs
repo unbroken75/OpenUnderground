@@ -6,6 +6,8 @@ public class RockHammer : UUObject
     private static int BoulderLayerMask =>
         LayerMasks.EnvironmentAndCeiling | (1 << LayerMask.NameToLayer("Objects"));
 
+    public override bool StaysInHandAfterUse => true;
+
     protected override bool TryUseAtAim()
     {
         return TryBreak(atCentre: false);
@@ -62,14 +64,18 @@ public class RockHammer : UUObject
         return TryFindBoulder(atCentre: true, out Boulder _) || TryFindBoulder(atCentre: false, out Boulder _) ? "Break" : null;
     }
 
-    /// <summary>Cursor release uses <see cref="UUObject.Throw"/> before physics — break the boulder under the pointer first.</summary>
+    /// <summary>
+    /// Cursor release uses <see cref="UUObject.Throw"/> before physics — break the boulder under the pointer first. The
+    /// hammer then stays in hand for the next one.
+    /// </summary>
     public override bool Throw()
     {
-        if (GameInput.LastActiveDevice == GameInputDevice.MouseKeyboard)
+        if (GameInput.LastActiveDevice != GameInputDevice.MouseKeyboard || !TryUseAtAim())
         {
-            return TryUseAtAim();
+            return false;
         }
 
-        return false;
+        Inventory.sInv.KeepInHandAfterThrow(this);
+        return true;
     }
 }

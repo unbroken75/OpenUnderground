@@ -695,6 +695,14 @@ public class WeaponBase : UUObject
         {
             ignoreTriggerUntilRelease = true;
         }
+        // With a tool in hand the right click puts it away (Inventory.ToolInHand). The keys of the strokes still strike.
+        if (usingKeyboardMouse
+            && Inventory.sInv.ToolTakesRightClick
+            && (GameInput.CurrentMouse?.rightButton.isPressed ?? false)
+            && state != EState.Prepare)
+        {
+            ignoreTriggerUntilRelease = true;
+        }
         if (!attackHeld)
         {
             ignoreTriggerUntilRelease = false;

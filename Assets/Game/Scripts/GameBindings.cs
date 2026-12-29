@@ -163,12 +163,13 @@ public static class GameBindings
 
     /// <summary>
     /// The screens that read the pad's buttons directly - the how-many box, the yes/no questions, the flute, a cutscene, the
-    /// on-screen keyboard, the small-window warning, the game menu - and the sleep under its fade: while one is up the game's
+    /// on-screen keyboard, the small-window warning, the game menu - and the sleep and a cutscene under their fades: while one is up the game's
     /// pad buttons are silent, so that a button the player moved onto A, B, X or Y does not act behind it as well, nor
     /// the press that closes it on its last frame (fixes 459 and 456, the user's answer j of 11 November 2026).
     /// </summary>
     private const EControlMask PadOwnedByDialog = EControlMask.HowMany | EControlMask.RepairDialog | EControlMask.Flute
-        | EControlMask.Cutscene | EControlMask.Keyboard | EControlMask.Warning | EControlMask.SaveLoad | EControlMask.Resting;
+        | EControlMask.Cutscene | EControlMask.Keyboard | EControlMask.Warning | EControlMask.SaveLoad | EControlMask.Resting
+        | EControlMask.CutsceneFade;
 
     /// <summary>The buttons a conversation reads for its replies.</summary>
     private static readonly string[] ConversationButtons = { "<Gamepad>/buttonSouth", "<Gamepad>/dpad/up", "<Gamepad>/dpad/down" };

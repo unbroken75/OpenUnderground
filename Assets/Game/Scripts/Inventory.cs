@@ -209,7 +209,7 @@ public class Inventory : MonoBehaviour
     // the small-window warning too, modal: its press does not reach the pack (SmallWindowWarning.BlocksInput)
     // and the sleep, which in the original is one call that takes no input (UW.EXE 0x81f8f, player_sleep, SKILLS.C)
     private const EControlMask InventoryModalUiMask = EControlMask.HowMany | EControlMask.RepairDialog | EControlMask.Warning
-        | EControlMask.Resting;
+        | EControlMask.Resting | EControlMask.CutsceneFade;
 
     // Screens whose left clicks are their own: a click there does not throw the item on the mouse cursor. The game
     // menu, the map, a cutscene and the flute used to count as "outside the panel", and the click threw it.
@@ -227,6 +227,47 @@ public class Inventory : MonoBehaviour
     /// Portable following the mouse pointer (ground pickup or inventory drag-off). Separate from gamepad <see cref="usingItem"/>.
     /// </summary>
     public UUObject mouseCursorCarriedPortable;
+
+    /// <summary>
+    /// A tool on the cursor with the inventory closed: the rock hammer and the iron spikes stay in hand after a use,
+    /// for the next rock or door. A left click uses the tool, or puts it back in the pack where there is nothing to
+    /// use it on; a right click, Esc, the Use key and any screen that opens put it back too. Ours, the user's choice
+    /// of 29 December 2026: the inventory would cover the view, and a missed click must not throw the tool away.
+    /// With the inventory open it is an item like any other, and can be thrown.
+    /// </summary>
+    public bool ToolInHand => mouseCursorCarriedPortable != null && mouseCursorCarriedPortable.StaysInHandAfterUse
+        && PlayerPanelState.ActivePanel != EPlayerPanel.Inventory;
+
+    // The frame a right click put the tool away: the same press does not raise the weapon.
+    private int toolPutAwayFrame = -1;
+
+    /// <summary>True when the right click is the tool's, which it puts away, whichever script runs first.</summary>
+    public bool ToolTakesRightClick => ToolInHand || toolPutAwayFrame == Time.frameCount;
+
+    /// <summary>Puts the tool in hand back in the pack. False when there is none.</summary>
+    public bool TryPutToolAway()
+    {
+        if (!ToolInHand)
+        {
+            return false;
+        }
+
+        toolPutAwayFrame = Time.frameCount;
+        return TryStowMouseCursorCarriedPortable();
+    }
+
+    /// <summary>The tool in hand goes back on a right click, and when a screen, a panel or the pad takes over.</summary>
+    private void UpdateToolInHand()
+    {
+        if (ToolInHand
+            && ((GameInput.CurrentMouse?.rightButton.wasPressedThisFrame ?? false)
+                || GameInput.LastActiveDevice != GameInputDevice.MouseKeyboard
+                || PlayerPanelState.ActivePanel != EPlayerPanel.None
+                || (PlayerObject.Player.controlsDisabled & ~EControlMask.Inventory) != 0))
+        {
+            TryPutToolAway();
+        }
+    }
 
     /// <summary>Legacy name — true when a portable is held for cursor placement (not in any list).</summary>
     public bool IsWorldPickupUsingItem()
@@ -1169,6 +1210,9 @@ public class Inventory : MonoBehaviour
             {
                 mouseCursorCarriedPortable = usingItem;
                 usingItem = null;
+                // a potion of Poison readied to be thrown closed the inventory: it waits in the pack, not on the cursor
+                if (PlayerPanelState.ActivePanel != EPlayerPanel.Inventory)
+                    TryStowMouseCursorCarriedPortable();
                 return true;
             }
 
@@ -2014,8 +2058,24 @@ public class Inventory : MonoBehaviour
             sInv.TryStowMouseCursorCarriedPortable();
             PlayerPanelState.SetPanel(EPlayerPanel.None, fromUserToggle);
         }
+        else
+        {
+            sInv.TryPutToolAway();
+        }
         sInv.holdTime = 0.0f;
         sInv.inventorySlideWasOpenLastFrame = false;
+    }
+
+    /// <summary>Closes the inventory on a tool just used, which stays in hand (<see cref="ToolInHand"/>).</summary>
+    private void HidePanelKeepingTool()
+    {
+        if (PlayerPanelState.ActivePanel == EPlayerPanel.Inventory)
+        {
+            PlayerPanelState.SetPanel(EPlayerPanel.None);
+        }
+
+        holdTime = 0.0f;
+        inventorySlideWasOpenLastFrame = false;
     }
 
     /// <summary>
@@ -2035,7 +2095,7 @@ public class Inventory : MonoBehaviour
             usingItem = null;
         }
 
-        CancelPendingThrowCloseInventory();
+        CancelPendingThrow();
 
         if (FindObjectInInventory(carried) != null)
         {
@@ -5059,6 +5119,7 @@ public class Inventory : MonoBehaviour
         }
 
         PlayerObject.DisableControls(EControlMask.Inventory, exploringInventory);
+        UpdateToolInHand();
 
         // the pack getting the pad back - opened, or the map over it gone - with one of its buttons down or let go this
         // frame: that press belonged to what was before, and was taken for a tap or a hold to pick up (fix 469)
@@ -5168,7 +5229,7 @@ public class Inventory : MonoBehaviour
                 suppressStuffMousePrimaryOnNextLeftRelease = false;
                 suppressPaperdollMousePrimaryOnNextLeftRelease = false;
                 suppressInventoryMouseArmAfterFloatingPlace = false;
-                CancelPendingThrowCloseInventory();
+                CancelPendingThrow();
             }
         }
         else
@@ -5181,14 +5242,17 @@ public class Inventory : MonoBehaviour
             suppressStuffMousePrimaryOnNextLeftRelease = false;
             suppressPaperdollMousePrimaryOnNextLeftRelease = false;
             suppressInventoryMouseArmAfterFloatingPlace = false;
-            CancelPendingThrowCloseInventory();
+            // the click of a tool in hand is under way with the inventory closed
+            if (!ToolInHand)
+                CancelPendingThrow();
             if (!IsInventoryModalUiBlocking(PlayerObject.Player))
             {
                 usingItem = null;
             }
         }
 
-        bool modalBlocksSlide = IsInventoryModalUiBlocking(PlayerObject.Player);
+        // the fades around a cutscene leave the panel as it is: open it stays in view, closed it does not come in
+        bool modalBlocksSlide = (PlayerObject.Player.controlsDisabled & InventoryModalUiMask & ~EControlMask.CutsceneFade) != 0;
         if (modalBlocksSlide
             && GameInput.LastActiveDevice != GameInputDevice.MouseKeyboard
             && !exploringInventory
@@ -5295,7 +5359,6 @@ public class Inventory : MonoBehaviour
                 // Cursor portable quantity was already chosen via Pickup / MoveStuffMouse HowMany.
                 HowMany.sHowMany.howMany = mouseOutsideThrowItem.quantity;
                 PrepareThrowImpulseFromMouseCursor();
-                closeInventoryAfterSuccessfulThrow = exploringInventory;
                 TryThrow(mouseOutsideThrowItem);
 
                 mouseOutsideThrowItem = null;
@@ -5306,8 +5369,9 @@ public class Inventory : MonoBehaviour
                 && mouseOutsideThrowItem == mouseCursorCarriedPortable
                 && outsidePanelForThrow)
             {
-                mouseOutsideThrowChargeTime += Time.deltaTime;
-                mouseOutsideThrowChargeTime = Mathf.Min(mouseOutsideThrowChargeTime, 1f);
+                // a tool in hand is not thrown, and shows no charge
+                if (!ToolInHand)
+                    mouseOutsideThrowChargeTime = Mathf.Min(mouseOutsideThrowChargeTime + Time.deltaTime, 1f);
             }
             else if (mouseOutsideThrowItem != null)
             {
@@ -5338,15 +5402,12 @@ public class Inventory : MonoBehaviour
     private float mouseOutsideThrowChargeTime;
     private UUObject mouseOutsideThrowItem;
 
-    /// <summary>If true, the next successful <see cref="TryThrow"/> closes the inventory (outside-panel mouse throw).</summary>
-    public bool closeInventoryAfterSuccessfulThrow;
-
     /// <summary>Set by mouse aim before <see cref="TryThrow"/>; consumed there. Null uses camera forward (gamepad X).</summary>
     private Vector3? pendingThrowDirectionWorldUnit;
 
     /// <summary>
     /// Mouse-through-camera ray from <see cref="PrepareThrowImpulseFromMouseCursor"/>; valid until <see cref="TryThrow"/> completes
-    /// or <see cref="CancelPendingThrowCloseInventory"/>. Same geometry as throw aim — reuse for any logic that should resolve under
+    /// or <see cref="CancelPendingThrow"/>. Same geometry as throw aim — reuse for any logic that should resolve under
     /// the cursor during that mouse throw (e.g. <see cref="UUObject.FindAnvil"/>, future key-on-door checks).
     /// </summary>
     private Ray? pendingMouseScreenRayWorldQuery;
@@ -5781,19 +5842,15 @@ public class Inventory : MonoBehaviour
     /// Uses up one of an item whose Throw() used it rather than threw it (an iron spike on a door):
     /// the mouse's way to use a carried item. Equip()'s Consume is applied by TryEquipSelection() and
     /// the paperdoll, not by TryThrow(), which stows what is still on the cursor; so the last one is
-    /// taken off the cursor before it is destroyed. The rest of a stack stays on the cursor, ready for
-    /// the next door, as a pad's user just presses again.
+    /// taken off the cursor before it is destroyed. The rest of a stack stays in hand, ready for the
+    /// next door (KeepInHandAfterThrow()), as a pad's user just presses again.
     /// </summary>
     public void UseUpOneAfterThrow(UUObject item)
     {
         if (item.quantity > 1)
         {
             item.quantity--;
-            if (mouseCursorCarriedPortable == item)
-            {
-                keepOnCursorAfterThrow = item;
-            }
-
+            KeepInHandAfterThrow(item);
             return;
         }
 
@@ -5810,24 +5867,28 @@ public class Inventory : MonoBehaviour
         Utils.DestroyItem(item);
     }
 
-    // Set by UseUpOneAfterThrow() for the stack left on the cursor, read once by TryThrow().
-    private UUObject keepOnCursorAfterThrow;
-
-    private bool ItemStillInHandAfterThrowSuccess(UUObject item)
+    /// <summary>
+    /// For a tool's Throw() that used it rather than threw it: TryThrow() leaves it on the cursor and closes the
+    /// inventory, and it is then the <see cref="ToolInHand"/>.
+    /// </summary>
+    public void KeepInHandAfterThrow(UUObject tool)
     {
-        if (!item)
+        if (mouseCursorCarriedPortable == tool)
         {
-            return false;
+            keepOnCursorAfterThrow = tool;
         }
-
-        return mouseCursorCarriedPortable == item || usingItem == item;
     }
 
+    // Set by KeepInHandAfterThrow(), read once by TryThrow().
+    private UUObject keepOnCursorAfterThrow;
+
+    /// <summary>
+    /// Throws the item, puts it down, or uses it where it is aimed when its Throw() does that. The inventory stays open
+    /// after a throw or a put-down, so that several items can be left one after the other, and at the anvil; an item
+    /// used with the mouse closes it: a key, a pole or bones go back to the pack, a tool stays in hand.
+    /// </summary>
     public bool TryThrow(UUObject itemToThrow)
     {
-        bool closeInventoryOnSuccess = closeInventoryAfterSuccessfulThrow;
-        closeInventoryAfterSuccessfulThrow = false;
-
         Vector3 throwDir = pendingThrowDirectionWorldUnit ?? PlayerObject.Player.mainCamera.transform.forward;
         pendingThrowDirectionWorldUnit = null;
 
@@ -5855,27 +5916,39 @@ public class Inventory : MonoBehaviour
             keepOnCursorAfterThrow = null;
             if (itemToThrow.Throw())
             {
-                bool keepOnCursor = keepOnCursorAfterThrow == itemToThrow;
+                bool keepOnCursor = itemToThrow != null && keepOnCursorAfterThrow == itemToThrow;
                 keepOnCursorAfterThrow = null;
+                // planted on the floor (the Standard) it is a put-down like any other
+                bool leftInWorld = itemToThrow != null && LevelLoader.worldObj.Contains(itemToThrow);
                 ClearHeldAfterThrow(itemToThrow);
-                if (itemToThrow != null && !LevelLoader.worldObj.Contains(itemToThrow))
+                if (itemToThrow != null && !leftInWorld)
                 {
                     if (!keepOnCursor)
                     {
                         TryStowMouseCursorCarriedPortable();
                     }
 
-                    CancelPendingThrowCloseInventory();
+                    CancelPendingThrow();
                 }
 
-                // An item let go on an anvil is not thrown but offered for repair: the inventory stays open behind
-                // the question, so that No or Esc comes back to it. It used to close here, and the question then
-                // only held its picture in view until it was answered.
-                if (closeInventoryOnSuccess && !ItemStillInHandAfterThrowSuccess(itemToThrow) && !RepairDialog.IsActive())
+                if (keepOnCursor)
+                {
+                    HidePanelKeepingTool();
+                }
+                // What can be repaired is here because it was let go on an anvil: the inventory stays open behind the
+                // question, so that No or Esc comes back to it, after the repair, and when the anvil refuses the item.
+                else if (GameInput.LastActiveDevice == GameInputDevice.MouseKeyboard && !leftInWorld && !itemToThrow.IsRepairable())
                 {
                     HidePanel();
                 }
 
+                return true;
+            }
+
+            if (ToolInHand)
+            {
+                // nothing there to use it on: back in the pack, never thrown
+                TryPutToolAway();
                 return true;
             }
 
@@ -5900,9 +5973,6 @@ public class Inventory : MonoBehaviour
                     ObjectPlacement.Settle(itemToThrow);
 
                     ClearHeldAfterThrow(itemToThrow);
-                    if (closeInventoryOnSuccess)
-                        HidePanel();
-
                     return true;
                 }
             }
@@ -5973,9 +6043,6 @@ public class Inventory : MonoBehaviour
                     Utils.PlayClip2d(throwClip);
 
                     ClearHeldAfterThrow(itemToThrow);
-                    if (closeInventoryOnSuccess)
-                        HidePanel();
-
                     return true;
                 }
             }
@@ -6032,10 +6099,9 @@ public class Inventory : MonoBehaviour
         return item;
     }
 
-    /// <summary>Clears pending close-after-throw (e.g. How many? cancelled).</summary>
-    public void CancelPendingThrowCloseInventory()
+    /// <summary>Clears a throw being charged or aimed (e.g. How many? cancelled).</summary>
+    public void CancelPendingThrow()
     {
-        closeInventoryAfterSuccessfulThrow = false;
         mouseOutsideThrowItem = null;
         mouseOutsideThrowChargeTime = 0f;
         pendingThrowDirectionWorldUnit = null;

@@ -62,21 +62,15 @@ public class Anvil : UUObject
         // Only process if an anvil initiated the repair
         if (currentAnvil != null)
         {
-            currentAnvil.StartCoroutine(currentAnvil.Repair(itemToRepair, durability));
+            // on the player, as the other cutscenes: it holds the controls, and must reach its end
+            PlayerObject.Player.StartCoroutine(currentAnvil.Repair(itemToRepair, durability));
             currentAnvil = null;
         }
     }
 
     private IEnumerator Repair(UUObject itemToRepair, int durability)
     {
-        PlayerObject.Player.fadeIn = false;
-
-        while (PlayerObject.Player.fade < 1.0f)
-        {
-            PlayerObject.Player.fade += Time.unscaledDeltaTime;
-            yield return null;
-        }
-        PlayerObject.Player.fade = 1.0f;
+        yield return PlayerObject.Player.FadeToCutscene();
         
         CutscenePlayer cut = Instantiate(repairCutscene);
         while (cut != null)
@@ -153,11 +147,6 @@ public class Anvil : UUObject
         // Ours: the job's time makes the player hungrier and more tired (PlayerObject.AdvanceNeeds()).
         PlayerObject.Player.AdvanceNeeds(60.0f * minutes);
 
-        while (PlayerObject.Player.fade > 0.0f)
-        {
-            PlayerObject.Player.fade -= Time.unscaledDeltaTime;
-            yield return null;
-        }
-        PlayerObject.Player.fade = 0.0f;
+        yield return PlayerObject.Player.FadeFromCutscene();
     }
 }

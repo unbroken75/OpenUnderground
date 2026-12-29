@@ -1556,6 +1556,12 @@ public class UUObject : LevelObject
         return false;
     }
 
+    /// <summary>
+    /// Whether the item, used with the mouse on something in the world, stays in hand for the next one with the
+    /// inventory closed (<see cref="Inventory.ToolInHand"/>): the rock hammer and the iron spikes.
+    /// </summary>
+    public virtual bool StaysInHandAfterUse => false;
+
     /// <summary>Held-item use at cursor/camera aim (pole, rock hammer, etc.). Default false.</summary>
     protected virtual bool TryUseAtAim()
     {

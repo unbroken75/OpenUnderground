@@ -2300,6 +2300,18 @@ public class Magic : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// A spell readied from an item closes the inventory, which covers what it is to be aimed at, as a cast from the runes
+    /// closes the magic panel (the user's choice of 29 December 2026). Not Name Enchantment (OpenPackForNaming()).
+    /// </summary>
+    private static void ClosePackForAiming(string runes)
+    {
+        if (runes != "OWY" && PlayerPanelState.ActivePanel == EPlayerPanel.Inventory)
+        {
+            Inventory.HidePanel(fromUserToggle: false);
+        }
+    }
+
     private static bool SpellKeepsWandPrimedAfterAimConfirm(string runes)
     {
         switch (runes)
@@ -2645,6 +2657,7 @@ public class Magic : MonoBehaviour
         }
 
         BeginMousePrimedSpell(spellIndex, false, wand);
+        ClosePackForAiming(spells[spellIndex].runes);
 
         return true;
     }
@@ -2669,6 +2682,7 @@ public class Magic : MonoBehaviour
         {
             BeginMousePrimedSpell(spellIndex, false, null);
             mousePrimedFromScroll = true;
+            ClosePackForAiming(spells[spellIndex].runes);
         }
         return true;
     }
@@ -2705,6 +2719,10 @@ public class Magic : MonoBehaviour
                 }
             }
             ClearMousePrimedSpellIfAny();
+        }
+        else
+        {
+            ClosePackForAiming(spells[(int)ESpell.Poison].runes);
         }
         return true;
     }
@@ -2899,7 +2917,7 @@ public class Magic : MonoBehaviour
         if (PlayerObject.Player != null
             && (PlayerObject.Player.controlsDisabled & (EControlMask.HowMany | EControlMask.RepairDialog | EControlMask.Cutscene
                 | EControlMask.Flute | EControlMask.Resting | EControlMask.RoamingSight | EControlMask.EnterMoongate
-                | EControlMask.Warning)) != 0)
+                | EControlMask.Warning | EControlMask.CutsceneFade)) != 0)
         {
             return true;
         }
@@ -6284,7 +6302,8 @@ public class Magic : MonoBehaviour
                          || (StatsPanel.sStatsPanel != null && StatsPanel.sStatsPanel.ShouldDismissWithEscape());
         return panelOpen
                && (PlayerObject.Player.controlsDisabled
-                   & (EControlMask.Map | EControlMask.SaveLoad | EControlMask.Conversation | EControlMask.Cutscene)) == 0;
+                   & (EControlMask.Map | EControlMask.SaveLoad | EControlMask.Conversation | EControlMask.Cutscene
+                      | EControlMask.CutsceneFade)) == 0;
     }
 
     /// <summary>

@@ -54,8 +54,10 @@ public class PlayerPanelInput : MonoBehaviour
         }
 
         // the game menu, and the small-window warning, which reads A, B and Start itself (fix 460); and the sleep,
-        // which in the original takes no input from "You make camp" to the waking (UW.EXE 0x81f8f, player_sleep, SKILLS.C)
-        if ((PlayerObject.Player.controlsDisabled & (EControlMask.SaveLoad | EControlMask.Warning | EControlMask.Resting)) != 0)
+        // which in the original takes no input from "You make camp" to the waking (UW.EXE 0x81f8f, player_sleep, SKILLS.C);
+        // and the fades around a cutscene, where the right click that hurries the anvil's closed the inventory
+        if ((PlayerObject.Player.controlsDisabled
+             & (EControlMask.SaveLoad | EControlMask.Warning | EControlMask.Resting | EControlMask.CutsceneFade)) != 0)
         {
             continuousWalkDismissTime = 0f;
             GameplayCursorPolicy.Apply(PlayerObject.Player);
@@ -91,6 +93,13 @@ public class PlayerPanelInput : MonoBehaviour
 
         // Esc puts a spell waiting for its target away first; the next one closes the panels.
         if (!escapeForADialog && GameInput.EscapePressedThisFrame() && Magic.sMagic != null && Magic.sMagic.TryCancelMousePrimedSpell())
+        {
+            GameplayCursorPolicy.Apply(PlayerObject.Player);
+            return;
+        }
+
+        // and so does a tool in hand with the inventory closed
+        if (!escapeForADialog && GameInput.EscapePressedThisFrame() && Inventory.sInv != null && Inventory.sInv.TryPutToolAway())
         {
             GameplayCursorPolicy.Apply(PlayerObject.Player);
             return;
