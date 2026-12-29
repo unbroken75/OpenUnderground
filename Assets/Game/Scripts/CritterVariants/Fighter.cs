@@ -194,6 +194,7 @@ namespace Game.Scripts.CritterVariants
                 case EState.Approach:
                 case EState.CombatIdle:
                 case EState.Attack:
+                case EState.AtDoor:
                 case EState.TurnToFlee:
                 case EState.Flee:
                 case EState.CombatTurn:

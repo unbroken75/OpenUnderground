@@ -82,7 +82,6 @@ public class ComObjProps
    public bool isTalisman => ((otherFlags >> 1) & 15) == 10;
    public bool stackable => (flags & (1 << 6)) == 0;
    public bool floats => (unknown >> 2) == 15;
-   public bool canOpenDoors => (unknown & (1 << 2)) != 0;
    public bool canBeSummoned => (unknown & (1 << 2)) == 0;
 
    /// <summary>

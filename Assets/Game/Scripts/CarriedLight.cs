@@ -128,7 +128,7 @@ public class CarriedLight : MonoBehaviour
         // in a fight the light is put away and the arm left to the animation: more natural (the user, 13 December 2026)
         bool fighting = held != EHeld.Glow && critter.state is Critter.EState.TurnToApproach or Critter.EState.Approach
             or Critter.EState.CombatIdle or Critter.EState.CombatTurn or Critter.EState.Attack or Critter.EState.ProjectileIdle
-            or Critter.EState.ProjectileAttack or Critter.EState.Flinch;
+            or Critter.EState.ProjectileAttack or Critter.EState.Flinch or Critter.EState.AtDoor;
         if (holder.activeSelf == fighting)
         {
             holder.SetActive(!fighting);

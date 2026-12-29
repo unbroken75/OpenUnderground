@@ -660,8 +660,8 @@ public class Door : Lockable
     }
 
     /// <summary>
-    /// Spikes the door shut, with an iron spike or the Strengthen Door spell: no creature opens it or
-    /// paths through it, the spike takes the blows before the door does (TryDamage), and the player's
+    /// Spikes the door shut, with an iron spike or the Strengthen Door spell: no creature opens it by its
+    /// handle, only by breaking it down; the spike takes the blows before the door does (TakeBlow), and the player's
     /// next use, or anything else that opens it, pulls the spike (Open). The nails show, a sight of
     /// this remake's own, between the door and the frame on the side the player stands: an iron
     /// spike drives one, the first by the lock at mid height and the next ones anywhere along the
@@ -773,7 +773,7 @@ public class Door : Lockable
     }
 
     /// <summary>+1 when <paramref name="point"/> is on the forward face of the door's leaf, -1 when on the other.</summary>
-    private int SideOf(Vector3 point)
+    public int SideOf(Vector3 point)
     {
         if (cachedDoorCollider == null)
         {
@@ -1163,7 +1163,16 @@ public class Door : Lockable
         return true; // want to provide sparks when hit
     }
 
+    /// <summary>Whether blows of up to this damage can wear the door out: see TakeBlow().</summary>
+    public bool CanBeBrokenBy(int mostDamage) => qualityClass < 3 && mostDamage >> qualityClass > 0;
+
     public override void TryDamage(int damage, Skills.ESkillTestResult result)
+    {
+        TakeBlow(damage, byPlayer: true);
+    }
+
+    /// <summary>A blow on the door, the player's or that of a creature forcing it (Critter.UpdateAtDoor()).</summary>
+    public void TakeBlow(int damage, bool byPlayer)
     {
         // Every door answers a blow, one that cannot break too: the original plays its hit sound at the
         // door before any damage and shows the puff of a blow that did damage, and only then does
@@ -1214,7 +1223,14 @@ public class Door : Lockable
 
         }
 
-        PlayHitSound(doorTypeIndex, wooden);
+        if (byPlayer)
+        {
+            PlayHitSound(doorTypeIndex, wooden);
+        }
+        else
+        {
+            Utils.PlayClip(hitSound, transform.position, 2.0f);
+        }
 
         // Quality class 3, the massive door and the portcullis, never breaks; any other door does, whatever its
         // quality (UW.EXE 0x25f97 (damage_object, DAMAGE.C)). The original also spares every door turned the other
@@ -1246,9 +1262,9 @@ public class Door : Lockable
             {
                 quality = 0;
                 Unlock();
-                // Only the player breaks doors here; in the original his blow, missile or spell
-                // opens a broken door as he would (UW.EXE 0x25c86 -> 0x387c6).
-                Open(true);
+                // A broken door opens as if whoever broke it had opened it (UW.EXE 0x25c86 -> 0x387c6): the
+                // open trigger answers the player's blow, missile or spell, not a creature's.
+                Open(byPlayer);
             }
         }
     }

@@ -179,6 +179,13 @@ namespace Game.Scripts.CritterVariants
         {
             cachedVisibilityGroup.SetGameObjectState(knife, false);
 
+            // at a door it is a blow: no knife is thrown
+            if (SwingsAtDoor)
+            {
+                TryDamageTarget();
+                return;
+            }
+
             LaunchProjectile();
         }
     }

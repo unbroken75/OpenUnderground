@@ -2,6 +2,10 @@
 
 ## Next release
 
+- A closed door no longer keeps you safe for good: a hostile creature that is after you picks the lock if it has the skill, or strikes the door until it breaks, as in the original. At a weak door a goblin needs a minute or more and a great troll about twenty seconds, spikes hold it longer, and you hear the blows coming.
+
+- A lock you pick is heard to open as clearly as with its key.
+
 - Steeltoe's door on level 2 opens into the treasure room, and no longer holds you against the wall if you stand by it when he opens it. Rawstag's door on level 4 stays unlocked once he has opened it: shut again, nothing could open it.
 
 - The game closes quickly however many saves you have loaded: each load kept the world before it in memory, about 200 MB, and the exit took longer every time.

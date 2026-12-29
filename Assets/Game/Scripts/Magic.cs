@@ -5216,7 +5216,7 @@ public class Magic : MonoBehaviour
         }
 
         Lockable lockable = target as Lockable;
-        if (lockable == null || !lockable.TryUnlockWithSpell(OpenSpellSkill))
+        if (lockable == null || !lockable.TryUnlockWithSkill(OpenSpellSkill))
         {
             Messages.Add(1, 271); // the spell has no discernable effect
             return;

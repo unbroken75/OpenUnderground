@@ -34,6 +34,9 @@ public class Skills
         CriticalSuccess
     }
 
+    /// <summary>Whether <see cref="GetResult"/> can give a success at all: its best roll adds 30.</summary>
+    public static bool CanSucceed(int hitChance, int target) => hitChance + 30 - target >= 16;
+
     public static ESkillTestResult GetResult(int hitChance, int target)
     {
         // The original draws rand() % 31, so 0 to 30 inclusive - thirty-one values, not

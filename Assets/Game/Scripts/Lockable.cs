@@ -63,6 +63,9 @@ public abstract class Lockable : UUObject
 
         Unlock();
 
+        // As loud for a pick, the Open spell or a creature as for a key: at Unlock()'s own volume alone it went unheard.
+        clipToPlay = unlockClip;
+
         // Taken out of the list wherever it is in it, as the original's Obj_Rem does.
         if ((lockObj.flags & (1 << 1)) == 0)
         {
@@ -104,12 +107,18 @@ public abstract class Lockable : UUObject
         return lockObj.z != 15 && (lockObj.z != 14 || skill >= 31);
     }
 
+    /// <summary>Whether a roll of <see cref="TryUnlockWithSkill"/> can ever open this lock.</summary>
+    public bool CanBeUnlockedBy(int skill)
+    {
+        return Locked(out UUObject lockObj) && SkillMayTryLock(skill, lockObj) && Skills.CanSucceed(skill, 3 * lockObj.z);
+    }
+
     /// <summary>
-    /// The Open spell on this door or chest: the original rolls the spell's skill against three
-    /// times the lock's difficulty, like a pick (UW.EXE 0x3831b, called from 0x3599f).
+    /// The Open spell on this door or chest, or a creature's try at a door: the original rolls the skill
+    /// against three times the lock's difficulty, like a pick (UW.EXE 0x3831b, called from 0x3599f and 0x18bc3).
     /// </summary>
     /// <returns>True when the lock opened.</returns>
-    public bool TryUnlockWithSpell(int skill)
+    public bool TryUnlockWithSkill(int skill)
     {
         if (!Locked(out UUObject lockObj) || !SkillMayTryLock(skill, lockObj))
         {

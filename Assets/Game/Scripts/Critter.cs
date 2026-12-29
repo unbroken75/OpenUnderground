@@ -466,7 +466,8 @@ public class Critter : UUObject
         Flinch,
         Die,
         Dead,
-        Cleanup
+        Cleanup,
+        AtDoor // last, the state's number being saved
     }
 
     public enum EGoal
@@ -1246,7 +1247,15 @@ public class Critter : UUObject
 
     public int height => DataLoader.sDataLoader.comObjProps[(int)type].height;
 
-    private bool canOpenDoors => DataLoader.sDataLoader.comObjProps[(int)type].canOpenDoors;
+    /// <summary>
+    /// Whether the creature uses a door's handle: any skill at locks in its record, as UW.EXE 0x18bc3
+    /// (try_to_open_door, PATHFIND.C) asks before UseObj. It used to be a bit of COMOBJ.DAT's byte 9, a number that
+    /// says something else, by which skeletons, imps, headless, ghosts and golems opened no door.
+    /// </summary>
+    private bool canOpenDoors => stats.Lockpicking != 0;
+
+    /// <summary>Whether the creature opens this closed door by its handle; never a secret door (UW.EXE 0x18bc3).</summary>
+    private bool OpensDoor(Door door) => canOpenDoors && door.type != EObjectType.SecretDoor && !door.spiked && !door.Locked(out _);
 
     /// <summary>
     /// How far from home, in tiles, a hostile creature keeps to when nothing draws it: its territory, the
@@ -2024,6 +2033,326 @@ public class Critter : UUObject
         return motion;
     }
 
+    // A closed door that is in the way of a chase, forced as in the original (UW.EXE 0x18441, crit_head_for_loc,
+    // and 0x18bc3, try_to_open_door, PATHFIND.C; fixes 109 and 607). There a hostile creature that bumps into a
+    // door gives up one time in four and walks about for a while; else, if it has any skill at locks, it tries the
+    // handle and then half the time the lock, a roll of that skill; and failing that, one time in four, it strikes
+    // the door for rand() % its first attack's damage. The same rolls and the same pace here. Ours, the user's
+    // choices of 29 December 2026: the blow is a swing with its sound and splinters, and a lock tried is
+    // heard, where the original's creature stands still in silence; a way round is taken first when it is no more
+    // than ForcedDoorDetour longer; and a door that will never yield is left alone, where the original's creature
+    // goes on trying it.
+    private const float ForcedDoorDetour = 12.0f; // tiles
+    private const float DoorTryPeriod = 0.25f;    // a creature's tick in a fight (UW.EXE 0x1c518)
+    private const float DoorReturnSeconds = 1.0f; // back to the door after walking about: an estimate
+    private const float DoorStandDistance = 0.6f; // m, from the creature's side to the leaf
+    private const float DoorSwingMaxSeconds = 3.0f;
+    private const float DoorHandleSeconds = 0.75f; // from the lock picked to the hand on the door
+    private enum EDoorTry { Pick, Blow }
+
+    /// <summary>
+    /// Whether the path being searched may go through a door to force, set by GetPath() for its search with the
+    /// two ends of the path; GetTilePath() then asks which steps cross a closed door (GetDoorCrossed()).
+    /// </summary>
+    private bool doorsForcible;
+    private Vector3 forcedPathStart;
+    private Vector3 forcedPathEnd;
+
+    private Door doorToForce;
+    private EDoorTry doorTry;
+    private float doorTryAt;
+    private float doorGrowlAt;
+    private float doorHandleAt;
+    private Vector2Int doorPlayerTile;
+    private bool doorStruck;
+
+    /// <summary>The swing of the Attack state is at doorToForce, not at the target.</summary>
+    protected bool SwingsAtDoor { get; private set; }
+
+    /// <summary>Only a creature hostile to the player forces a door, and only on its way to him.</summary>
+    private bool MayForceDoors => attitude == EAttitude.Hostile && attackTarget == null;
+
+    /// <summary>
+    /// Whether this closed door can yield to the creature's blows or to its skill at locks, which opens no door
+    /// that is spiked. Never a secret door (UW.EXE 0x18bc3).
+    /// </summary>
+    private bool CanForceDoor(Door door)
+    {
+        return door.type != EObjectType.SecretDoor
+            && (door.CanBeBrokenBy(stats.AttackDamage[0] - 1)
+                || (canOpenDoors && !door.spiked && door.CanBeUnlockedBy(stats.Lockpicking)));
+    }
+
+    /// <summary>
+    /// The closed door this step of a path goes through, or null. A door stands inside a tile, so on the tile where
+    /// the path starts or ends it counts which side of the leaf the creature or its target is on: a creature in the
+    /// doorway went out through the door as if it were open, and one going round to a player in the doorway paid for
+    /// the door all the same, so neither took the way round.
+    /// </summary>
+    private Door GetDoorCrossed(Tile from, Tile to, Tile source, Tile target)
+    {
+        if (from == source && from.door != null && !from.door.isOpen
+            && from.door.SideOf(forcedPathStart) != from.door.SideOf(to.GetCenter()))
+        {
+            return from.door;
+        }
+
+        if (to.door != null && !to.door.isOpen
+            && (to != target || to.door.SideOf(from.GetCenter()) != to.door.SideOf(forcedPathEnd)))
+        {
+            return to.door;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The door to force that stands across the way ahead, the creature near enough to strike it; null when there
+    /// is none. Out of the way of a leaf that opens towards it, as one that uses the handle stands
+    /// (GetSteeringForDoors()), unless it cannot get there.
+    /// </summary>
+    private Door GetDoorInTheWay()
+    {
+        if (!MayForceDoors)
+        {
+            return null;
+        }
+
+        Vector3 here = transform.position;
+        float reach = cachedCharacterController.radius + DoorStandDistance;
+        Door door = null;
+        foreach (Vector3 at in PointsAhead(2.0f * reach + 0.5f))
+        {
+            Tile tile = LevelLoader.GetTile(at);
+            if (tile != null && tile.door != null && !tile.door.isOpen)
+            {
+                door = tile.door;
+            }
+
+            if (door == null)
+            {
+                continue;
+            }
+
+            Vector3 from = Utils.InverseTransformPointNoScale(door.transform, here);
+            Vector3 to = Utils.InverseTransformPointNoScale(door.transform, at);
+            if (from.z * to.z >= 0.0f || Mathf.Abs(to.x) > 1.1f)
+            {
+                continue;
+            }
+
+            if (Mathf.Abs(from.z) > reach || Mathf.Abs(from.x) > 1.3f || OpensDoor(door) || !CanForceDoor(door))
+            {
+                return null;
+            }
+
+            bool opensTowardsUs = door.hinge != null && from.z * door.OpenDirection < 0.0f;
+            if (opensTowardsUs && wallRubTime < 0.5f)
+            {
+                Vector3 fromHinge = here - door.hinge.transform.position;
+                fromHinge.y = 0.0f;
+                if (fromHinge.magnitude < 1.5f)
+                {
+                    return null;
+                }
+            }
+
+            return door;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Points a quarter of a metre apart along the path, from the creature on, for so many metres; with no path
+    /// left, on the same tile as the target, along the line to it.
+    /// </summary>
+    private IEnumerable<Vector3> PointsAhead(float metres)
+    {
+        const float step = 0.25f;
+        Vector3 at = transform.position;
+        yield return at;
+        bool hasPath = path != null && path.Count > 0;
+        int count = hasPath ? path.Count : 1;
+        for (int i = 0; i < count; ++i)
+        {
+            Vector3 end = hasPath ? path[i] : GetTargetFootPos();
+            end.y = at.y;
+            while (at != end)
+            {
+                if (metres <= 0.0f)
+                {
+                    yield break;
+                }
+
+                at = Vector3.MoveTowards(at, end, step);
+                metres -= step;
+                yield return at;
+            }
+        }
+    }
+
+    /// <summary>Stops the creature at a door to force when it has come to one.</summary>
+    private bool TryStandAtDoor()
+    {
+        Door door = GetDoorInTheWay();
+        if (door == null)
+        {
+            return false;
+        }
+
+        // A new door, or one left some time ago: its tries begin now, with the handle for a creature that uses one.
+        // Else they go on at their pace.
+        if (door != doorToForce || WorldTime.Now > doorTryAt + 10.0f)
+        {
+            doorToForce = door;
+            doorTryAt = WorldTime.Now;
+            ScheduleDoorGrowl();
+            if (canOpenDoors)
+            {
+                doorTry = EDoorTry.Pick;
+            }
+            else
+            {
+                RollDoorTry();
+            }
+        }
+
+        doorPlayerTile = TileOf(PlayerObject.Player.transform.position);
+        SetState(EState.AtDoor);
+        return true;
+    }
+
+    /// <summary>
+    /// Rolls the original's bumps into the door up to the next one that does something, a pick or a blow, and when
+    /// it comes: doorTryAt moves on by the time they take. A lock beyond the creature's skill is not tried again:
+    /// it strikes, at the pace of one that has no skill at all. Ours, the user's choice of 30 December 2026; the
+    /// original's wastes half its tries on it.
+    /// </summary>
+    private void RollDoorTry()
+    {
+        bool picks = canOpenDoors && doorToForce.CanBeUnlockedBy(stats.Lockpicking);
+        while (true)
+        {
+            doorTryAt += DoorTryPeriod;
+            if (Random.Range(0, 4) == 0)
+            {
+                // it gives up, and walks about until a roll of one in eight
+                do
+                {
+                    doorTryAt += DoorTryPeriod;
+                }
+                while (Random.Range(0, 8) != 0);
+                doorTryAt += DoorReturnSeconds;
+                continue;
+            }
+
+            if (picks && Random.Range(0, 2) == 0)
+            {
+                doorTry = EDoorTry.Pick;
+                return;
+            }
+
+            if (Random.Range(0, 4) == 0)
+            {
+                doorTry = EDoorTry.Blow;
+                return;
+            }
+        }
+    }
+
+    /// <summary>The creature stands at a door it forces, waiting for its next try.</summary>
+    private void UpdateAtDoor()
+    {
+        // The door open, or open to its handle now, or a fight or a shot at hand: idle decides again.
+        if (doorToForce == null || doorToForce.isOpen || !MayForceDoors
+            || (OpensDoor(doorToForce) && WorldTime.Now >= doorHandleAt)
+            || (IsWithinMelee(meleeAttackRange) && IsBlowLineClear())
+            || (CanDoProjectileAttack(0.0f) && IsViewToTargetClear()))
+        {
+            SetState(EState.Idle);
+            return;
+        }
+
+        // The player elsewhere, or another try due: it stays only if its way to him is still through this door.
+        Vector2Int playerTile = TileOf(PlayerObject.Player.transform.position);
+        if (playerTile != doorPlayerTile || WorldTime.Now >= doorTryAt)
+        {
+            doorPlayerTile = playerTile;
+            GetPath(out path, transform.position, GetTargetFootPos(), mayCrossLava: WorldTime.Now >= lavaCrossingBarredUntil, mayForceDoors: true);
+            if (GetDoorInTheWay() != doorToForce)
+            {
+                SetState(EState.Idle);
+                return;
+            }
+        }
+
+        bool faces = TurnTo(doorToForce.transform.position, combatTurnSpeed, 20.0f);
+        if (!faces || WorldTime.Now < doorTryAt)
+        {
+            if (WorldTime.Now >= doorGrowlAt && doorTryAt - WorldTime.Now > 1.0f)
+            {
+                PlayAlertSound();
+                ScheduleDoorGrowl();
+            }
+
+            return;
+        }
+
+        if (doorTry == EDoorTry.Blow)
+        {
+            doorStruck = false;
+            SwingsAtDoor = true;
+            SetState(EState.Attack);
+        }
+        else if (!doorToForce.TryUnlockWithSkill(stats.Lockpicking))
+        {
+            // Ours: a lock tried in vain rattles, or the creature would seem stuck between two blows.
+            Utils.PlayClip(doorToForce.tryClip, doorToForce.transform.position, 2.0f);
+        }
+        else
+        {
+            // the lock is heard to open before the door is
+            doorHandleAt = WorldTime.Now + DoorHandleSeconds;
+            doorTryAt = doorHandleAt;
+        }
+
+        ScheduleDoorGrowl();
+        RollDoorTry();
+    }
+
+    /// <summary>The swing at the door, to the end of its clip; a clip without a blow of its own lands it there.</summary>
+    private void UpdateSwingAtDoor()
+    {
+        if (actionDone || WorldTime.Now - stateStartTime > DoorSwingMaxSeconds)
+        {
+            StrikeDoor();
+            SetState(EState.AtDoor);
+        }
+    }
+
+    /// <summary>The blow of a swing at the door, once a swing.</summary>
+    private void StrikeDoor()
+    {
+        if (!doorStruck && doorToForce != null && !doorToForce.isOpen)
+        {
+            doorToForce.TakeBlow(Random.Range(0, stats.AttackDamage[0]), byPlayer: false);
+        }
+
+        doorStruck = true;
+        ScheduleDoorGrowl();
+    }
+
+    /// <summary>
+    /// The creature growls, as when it notices the player, whenever a door it forces has been quiet for so long. Ours,
+    /// the user's choice of 30 December 2026: where the original's walks about after giving up, this one stands at
+    /// the door, and fifteen seconds of silence there read as a creature stuck or gone.
+    /// </summary>
+    private void ScheduleDoorGrowl()
+    {
+        doorGrowlAt = WorldTime.Now + Random.Range(3.0f, 5.0f);
+    }
+
     /// <summary>
     /// Detects doors ahead and returns a steering vector towards the door center.
     /// </summary>
@@ -2057,9 +2386,8 @@ public class Critter : UUObject
         // Only steer if door is open or can be opened
         if (!door.isOpen)
         {
-            // Check if critter can open doors
-            bool canOpen = DataLoader.sDataLoader.comObjProps[(int)type].canOpenDoors && !door.Locked(out _) && !door.spiked;
-            if (!canOpen)
+            // Check if critter can open doors, or is on its way to force this one
+            if (!OpensDoor(door) && !(state == EState.Approach && MayForceDoors && CanForceDoor(door)))
             {
                 return Vector3.zero;
             }
@@ -2100,7 +2428,7 @@ public class Critter : UUObject
         }
 
         // also open door if we're in the correct location
-        if (!door.isOpen)
+        if (!door.isOpen && OpensDoor(door))
         {
             if (!doorWillSwingIntoUs)
             {
@@ -3015,6 +3343,12 @@ public class Critter : UUObject
     /// <param name="idealRange">The ideal minimum distance from target (in meters)</param>
     public void OnLunge(float idealRange)
     {
+        // at a door it stands where it is
+        if (SwingsAtDoor)
+        {
+            return;
+        }
+
         mLungeTime = 0.5f;
         mLungeIdealRange = idealRange;
 
@@ -3076,6 +3410,13 @@ public class Critter : UUObject
 
     private void ProjectileEvent()
     {
+        // no cast from a swing at a door
+        if (SwingsAtDoor)
+        {
+            TryDamageTarget();
+            return;
+        }
+
         // A shot or a cast is the creature's answer too, a summoning included: a critical can make it
         // flinch again (TryDamage()).
         flinchSpent = false;
@@ -3397,6 +3738,10 @@ public class Critter : UUObject
         {
             inCover = false;
         }
+        if (newState is not EState.Attack)
+        {
+            SwingsAtDoor = false;
+        }
         state = newState;
         stateStartTime = WorldTime.Now;
         frameTime = 0.0f;
@@ -3481,7 +3826,7 @@ public class Critter : UUObject
                 ? attackIndex + 1
                 : (slots.Count > 0 ? slots[Random.Range(0, slots.Count)] : 0);
             }
-            leapsIntoBlow = FloorDistanceToTarget() > LungeRange + LeapFrom;
+            leapsIntoBlow = !SwingsAtDoor && FloorDistanceToTarget() > LungeRange + LeapFrom;
             ChangeAnimation("Attack");
             stateTime = 1.0f; // one second is more time for the player to dodge
             mLungeTime = 0.0f; // Reset lunge timer - will be set by animation event
@@ -3495,7 +3840,14 @@ public class Critter : UUObject
                 // other creatures' clips do, to the 2 m every one of them asks for.
                 OnLunge(LungeRange);
             }
-            Music.InCombat(this);
+            if (!SwingsAtDoor)
+            {
+                Music.InCombat(this);
+            }
+            break;
+        case EState.AtDoor:
+            slot = 0;
+            ChangeAnimation("CombatIdle");
             break;
         case EState.ProjectileIdle:
             slot = 0;
@@ -5891,7 +6243,7 @@ public class Critter : UUObject
             && attackTarget == null
             && awareOfPlayer
             && state is EState.TurnToApproach or EState.Approach
-                or EState.CombatIdle or EState.ProjectileIdle)
+                or EState.CombatIdle or EState.ProjectileIdle or EState.AtDoor)
         {
             // Creatures notice the player from farther than alertRange, by ear or by eye, so one that
             // noticed him out there, or behind a wall, starts the warning when it comes within it and
@@ -6189,7 +6541,7 @@ public class Critter : UUObject
                         }
                     }
 
-                    bool reaches = GetPath(out path, transform.position, GetTargetFootPos(), mayCrossLava: WorldTime.Now >= lavaCrossingBarredUntil);
+                    bool reaches = GetPath(out path, transform.position, GetTargetFootPos(), mayCrossLava: WorldTime.Now >= lavaCrossingBarredUntil, mayForceDoors: MayForceDoors);
                     // A way to his tile is no way to him when he stands high above its end: a player at
                     // the edge of a ledge, his centre over the tile at its foot (mod 2140).
                     if (reaches && attackTarget == null && !CouldStrikePlayerFrom(path.Count > 0 ? path[^1] : transform.position))
@@ -6251,7 +6603,7 @@ public class Critter : UUObject
                     {
                         SetState(EState.TurnToApproach);
                     }
-                    else
+                    else if (!TryStandAtDoor())
                     {
                         SetState(EState.CombatIdle);
                     }
@@ -6502,6 +6854,10 @@ public class Critter : UUObject
                 {
                     SetState(EState.ProjectileIdle);
                 }
+                else if (TryStandAtDoor())
+                {
+                    break;
+                }
                 else if (!crossingLava && TryBlankCast())
                 {
                     break;
@@ -6607,12 +6963,24 @@ public class Critter : UUObject
                     }
                 }
 
-                if ((cachedAnimator != null && actionDone)
+                if (SwingsAtDoor)
+                {
+                    UpdateSwingAtDoor();
+                }
+                else if ((cachedAnimator != null && actionDone)
                     || (cachedAnimator == null && AdvanceAnim(0.3f)))
                 {
                     SetState(EState.CombatIdle);
                 }
 
+                break;
+
+            case EState.AtDoor:
+                // A chase that gives up, on its leash or when it loses the player (UW.EXE 0x19541, 0x19b0d).
+                if (!ChaseGivesUp())
+                {
+                    UpdateAtDoor();
+                }
                 break;
 
             case EState.ProjectileIdle:
@@ -7344,6 +7712,15 @@ public class Critter : UUObject
                     if (t.closedTag != sTag && t != lavaTarget)
                     {
                         float newG = cur.g + cur.HeuristicTo(t);
+                        if (doorsForcible && GetDoorCrossed(cur, t, source, target) is Door closed && !OpensDoor(closed))
+                        {
+                            if (!CanForceDoor(closed))
+                            {
+                                continue;
+                            }
+
+                            newG += ForcedDoorDetour;
+                        }
                         if (t.openTag != sTag)
                         {
                             // Marked open here, so a tile met again keeps the cheaper of its two ways in
@@ -7389,16 +7766,34 @@ public class Critter : UUObject
     }
 
     /// <returns>Whether the path reaches the end's tile; when it does not, it leads to the nearest tile.</returns>
-    private bool GetPath(out List<Vector3> vecPath, Vector3 start, Vector3 end, bool mayCrossLava = true)
+    private bool GetPath(out List<Vector3> vecPath, Vector3 start, Vector3 end, bool mayCrossLava = true, bool mayForceDoors = false)
     {
         Tile source = LevelLoader.GetTile(Tile.GetTileX(start.x), Tile.GetTileY(start.z));
         Tile target = LevelLoader.GetTile(Tile.GetTileX(end.x), Tile.GetTileY(end.z));
 
         vecPath = new List<Vector3>();
 
+        // The two in one doorway with the shut leaf between them, a player leaning on the door: the same tile, so no way
+        // but the door would be seen. The way is sought to the tile behind him instead, and ends at him.
+        bool behindLeaf = false;
+        if (mayForceDoors && source == target && source.door != null && !source.door.isOpen
+            && source.door.SideOf(start) != source.door.SideOf(end))
+        {
+            Vector3 across = Vector3.Project(end - start, source.door.transform.forward).normalized;
+            Tile behind = LevelLoader.GetTile(end + Tile.xzScale * across);
+            if (behind != null && behind.type != 0)
+            {
+                target = behind;
+                behindLeaf = true;
+            }
+        }
+
         List<Tile> tiles;
         bool found = false;
 
+        doorsForcible = mayForceDoors;
+        forcedPathStart = start;
+        forcedPathEnd = end;
         if (type != EObjectType.Tyball)
         {
             found = GetTilePath(out tiles, source, target, mayCrossLava);
@@ -7434,6 +7829,7 @@ public class Critter : UUObject
                 found = walkFound;
             }
         }
+        doorsForcible = false;
 
         for (int i = 1; i < tiles.Count; ++i)
         {
@@ -7456,7 +7852,8 @@ public class Critter : UUObject
 
         if (found)
         {
-            if (vecPath.Count > 0)
+            // round to a player in the doorway, the tile behind him is on the way
+            if (vecPath.Count > 0 && !(behindLeaf && vecPath.Count > 1))
             {
                 vecPath.RemoveAt(vecPath.Count - 1);
             }
@@ -8154,7 +8551,7 @@ public class Critter : UUObject
                     Tile tn = LevelLoader.GetTile(nx, ny);
                     if (tn != exclude
                         && tn.type != 0 // wall
-                        && (tn.door == null || tn.door.isOpen || (canOpenDoors && !tn.door.spiked && !tn.door.Locked(out _)))
+                        && (tn.door == null || tn.door.isOpen || OpensDoor(tn.door) || doorsForcible)
                         && !tn.OppositeDirectionBlocked(dir)
                         && (movementType == EMovementType.Flying || CanStepBetweenTiles(t, tn, dir))
                         && CanTraverseTerrain(tn))
@@ -9886,6 +10283,12 @@ public class Critter : UUObject
 
     protected void TryDamageTarget()
     {
+        if (SwingsAtDoor)
+        {
+            StrikeDoor();
+            return;
+        }
+
         // The blow is thrown, hit or miss: a critical can make the creature flinch again.
         flinchSpent = false;
 

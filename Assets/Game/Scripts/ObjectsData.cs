@@ -206,6 +206,12 @@ roll even there (UW.EXE 0x1b8fa); bits 1-7: its chance of a spell (0x19ca2, 0x19
         /// </summary>
         public int Lazy => unk1f & 15;
 
+        /// <summary>
+        /// The creature's skill at locks, byte 2Eh: 0 for the beasts, which do not even use a handle, 1 for a
+        /// goblin, up to 30 (UW.EXE 0x18bc3, try_to_open_door, PATHFIND.C).
+        /// </summary>
+        public int Lockpicking => unk2E;
+
         // The four loot slots at 0x20-0x25, which the original rolls in UW.EXE 0x83821 and 0x83942.
         public List<LootSlot> Loot;
 
