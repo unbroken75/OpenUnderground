@@ -184,12 +184,29 @@ public class Key : UUObject
 
     public override bool SupportsStuffGridMouseSecondaryUse => false;
 
+    /// <summary>
+    /// A lockpick stays in hand while the lock has not opened, for the next try, as the rock hammer does (the user's
+    /// choice of 30 December 2026). Once it has, the pick goes back to the pack and the hand is free to open the door.
+    /// </summary>
+    public override bool StaysInHandAfterUse => type == EObjectType.Lockpick;
+
+    private static bool IsLockedAtAim()
+    {
+        return TryRaycastFromPlayerAim(out Lockable lockable, Interaction.sInt.GetInteractionDistance(), LayerMasks.EnvironmentAndCeiling)
+            && lockable.Locked(out _);
+    }
+
     /// <summary>Mouse cursor release uses <see cref="UUObject.Throw"/> before physics — try door/chest use first (same ray as <see cref="Equip"/>).</summary>
     public override bool Throw()
     {
         if (GameInput.LastActiveDevice == GameInputDevice.MouseKeyboard)
         {
             EEquipAction r = Equip();
+            if (StaysInHandAfterUse && r == EEquipAction.Use && IsLockedAtAim())
+            {
+                Inventory.sInv.KeepInHandAfterThrow(this);
+            }
+
             return r == EEquipAction.Use || r == EEquipAction.Consume;
         }
 

@@ -3382,6 +3382,37 @@ public class PlayerObject : MonoBehaviour
     /// </summary>
     public static bool HudHidden => Player == null || !Player.gameStarted || Player.fade >= 1.0f;
 
+    /// <summary>
+    /// The second of fade to black before a cutscene. The controls are held from here to the end of
+    /// <see cref="FadeFromCutscene"/>: with them free the game menu opened under the fade, and the cutscene
+    /// then ran over it and started the clock again behind it.
+    /// </summary>
+    public IEnumerator FadeToCutscene()
+    {
+        DisableControls(EControlMask.CutsceneFade, true);
+        fadeIn = false;
+        while (fade < 1.0f)
+        {
+            fade += Time.unscaledDeltaTime;
+            yield return null;
+        }
+
+        fade = 1.0f;
+    }
+
+    /// <summary>The second of fade back to the view after a cutscene, and the controls given back.</summary>
+    public IEnumerator FadeFromCutscene()
+    {
+        while (fade > 0.0f)
+        {
+            fade -= Time.unscaledDeltaTime;
+            yield return null;
+        }
+
+        fade = 0.0f;
+        DisableControls(EControlMask.CutsceneFade, false);
+    }
+
     /// <summary>Set once the game is loaded or started, by StartAfterLoad.</summary>
     private bool gameStarted;
 

@@ -2,6 +2,8 @@
 
 ## Next release
 
+- The inventory stays open when you throw or put down an item, so a heavy pack is emptied in one go, and when a repair is done; it closes when you ready a spell to aim from a wand, a scroll or a potion, and no longer covers the target. The rock hammer and the iron spikes stay in your hand after a use, for the next rock or door, and a lockpick for another try when the lock has not opened: a right click puts them away, and so does a click that finds nothing to use them on.
+
 - The mist of level 3 no longer slows the game down when you walk into it, which showed on a slower graphics card.
 
 - Doors open to the side they open to in the original: from level 3 down about fifty of them, secret doors included, opened the wrong way. And a massive door is now one that no blow can break, while any other can be broken down: two doors of level 2 now read sturdy and give way, and two locked ones of level 3 read massive and hold.

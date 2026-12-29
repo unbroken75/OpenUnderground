@@ -3570,15 +3570,7 @@ public class Critter : UUObject
     {
         PlayerData.sData.SetTyballDead();
 
-        PlayerObject.Player.fadeIn = false;
-
-        while (PlayerObject.Player.fade < 1.0f)
-        {
-            PlayerObject.Player.fade += Time.unscaledDeltaTime;
-            yield return null;
-        }
-
-        PlayerObject.Player.fade = 1.0f;
+        yield return PlayerObject.Player.FadeToCutscene();
 
         CutscenePlayer soliloquy = Instantiate(tyballDeath);
         // ReSharper disable once LoopVariableIsNeverChangedInsideLoop
@@ -3600,13 +3592,7 @@ public class Critter : UUObject
 
         tyball.cachedAnimator.Play("Death_Land");
 
-        while (PlayerObject.Player.fade > 0.0f)
-        {
-            PlayerObject.Player.fade -= Time.unscaledDeltaTime;
-            yield return null;
-        }
-
-        PlayerObject.Player.fade = 0.0f;
+        yield return PlayerObject.Player.FadeFromCutscene();
     }
 
     public bool DebugThis;

@@ -1169,7 +1169,7 @@ public class MapScreen : MonoBehaviour
         // close the map) and the small-window warning (fix 466).
         const EControlMask closesMap = EControlMask.Conversation | EControlMask.Cutscene | EControlMask.Flute
             | EControlMask.RoamingSight | EControlMask.EnterMoongate | EControlMask.HowMany | EControlMask.SaveLoad
-            | EControlMask.RepairDialog | EControlMask.Resting;
+            | EControlMask.RepairDialog | EControlMask.Resting | EControlMask.CutsceneFade;
         EControlMask disabled = PlayerObject.Player.controlsDisabled;
         bool mapDisabled = (disabled & (closesMap | EControlMask.Keyboard | EControlMask.Warning)) != 0;
         if ((disabled & closesMap) != 0 && visible)
