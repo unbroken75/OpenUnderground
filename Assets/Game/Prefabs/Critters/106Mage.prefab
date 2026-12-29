@@ -111,16 +111,6 @@ PrefabInstance:
       objectReference: {fileID: 5602915109267848198}
     - target: {fileID: 3741774722350681853, guid: 2b273ec3e78de6e44a065a836aa4cfe0,
         type: 3}
-      propertyPath: nonLoot.Array.size
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 3741774722350681853, guid: 2b273ec3e78de6e44a065a836aa4cfe0,
-        type: 3}
-      propertyPath: 'nonLoot.Array.data[0]'
-      value: 
-      objectReference: {fileID: 5602915109267848198}
-    - target: {fileID: 3741774722350681853, guid: 2b273ec3e78de6e44a065a836aa4cfe0,
-        type: 3}
       propertyPath: customizations.Array.size
       value: 6
       objectReference: {fileID: 0}

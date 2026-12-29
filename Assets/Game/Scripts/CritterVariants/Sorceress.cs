@@ -157,24 +157,6 @@ namespace Game.Scripts.CritterVariants
             // If no specific customization was found, just use what's in the prefab by default
         }
 
-        public override void Update()
-        {
-            base.Update();
-
-            switch (state)
-            {
-            case EState.Die:
-                {
-                    float t = Mathf.Min(stateTime, 1.0f);
-                    // s-curve
-                    float ease = 3.0f * t * t - 2.0f * t * t * t;
-                    float yScale = 1.0f - 0.9f * ease;
-                    transform.localScale = new Vector3(1.0f, yScale, 1.0f);
-                }
-                break;
-            }
-        }
-
         protected override string[] GetAttackCandidateStates()
         {
             // In the melee band she throws her knife; she casts from farther off (GetCastStates()).

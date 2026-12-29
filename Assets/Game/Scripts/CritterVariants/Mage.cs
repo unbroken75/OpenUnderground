@@ -248,14 +248,73 @@ namespace Game.Scripts.CritterVariants
             switch (newState)
             {
             case EState.Die:
-                if (staff != null)
-                {
-                    // Hide staff when dead to avoid confusion with loot
-                    cachedVisibilityGroup.SetGameObjectState(staff, false);
-                }
+                DropStaff();
                 break;
             }
         }
+
+        /// <summary>How fast the staff tips over as the hand lets it go, in radians a second.</summary>
+        private const float StaffTipSpeed = 0.75f;
+
+        private bool staffDropped;
+        private static PhysicsMaterial staffWood;
+
+        /// <summary>
+        /// The staff leaves the dying mage's hand and falls by itself, tipping to his left and a little
+        /// forward, and bounces on floors, walls and steps. It is scenery, not loot: its collider is on a
+        /// layer no click looks at and meets nothing but the level, and it stays the mage's child, so it
+        /// is hidden with the body and goes with it. A choice, the user's of 29 December 2026: it used to
+        /// vanish as he died, not to be taken for something to pick up.
+        /// </summary>
+        private void DropStaff()
+        {
+            if (staff == null || !HasStaff || staffDropped)
+            {
+                return;
+            }
+            staffDropped = true;
+
+            staff.transform.SetParent(transform, true);
+            Bounds shaft = staff.GetComponent<MeshFilter>().sharedMesh.bounds;   // it lies along y
+
+            GameObject body = new GameObject("StaffCollider");
+            body.layer = LayerMask.NameToLayer("Ignore Raycast");
+            body.transform.SetParent(staff.transform, false);
+            CapsuleCollider capsule = body.AddComponent<CapsuleCollider>();
+            capsule.direction = 1;
+            capsule.center = shaft.center;
+            capsule.height = shaft.size.y;
+            capsule.radius = 0.03f;
+            capsule.includeLayers = LayerMasks.EnvironmentAndCeiling;
+            capsule.excludeLayers = ~LayerMasks.EnvironmentAndCeiling;
+            if (staffWood == null)
+            {
+                staffWood = new PhysicsMaterial { bounciness = 0.35f, dynamicFriction = 0.6f, staticFriction = 0.6f };
+            }
+            capsule.sharedMaterial = staffWood;
+
+            Rigidbody rb = staff.AddComponent<Rigidbody>();
+            rb.mass = 1.5f;
+            rb.interpolation = RigidbodyInterpolation.Interpolate;
+            rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+            Vector3 tip = (0.35f * transform.forward - transform.right).normalized;
+            rb.angularVelocity = StaffTipSpeed * Vector3.Cross(Vector3.up, tip);
+            rb.linearVelocity = StaffTipSpeed * 0.5f * shaft.size.y * tip;   // about its foot
+        }
+
+        protected override void SlideBody(Vector3 step)
+        {
+            // the staff is on its own: it does not slide with the body it hangs from
+            Vector3 staffPosition = staffDropped ? staff.transform.position : Vector3.zero;
+            base.SlideBody(step);
+            if (staffDropped)
+            {
+                staff.transform.position = staffPosition;
+            }
+        }
+
+        // Tyball has clips of his own, on the ground and in the air
+        protected override bool FallsOnItsBack => type != EObjectType.Tyball;
 
         protected override void LaunchProjectile()
         {
@@ -402,22 +461,7 @@ namespace Game.Scripts.CritterVariants
         {
             base.Update();
 
-            if (type != EObjectType.Tyball)
-            {
-                switch (state)
-                {
-                case EState.Die:
-                    {
-                        float t = Mathf.Min(stateTime, 1.0f);
-                        // s-curve
-                        float ease = 3.0f * t * t - 2.0f * t * t * t;
-                        float yScale = 1.0f - 0.9f * ease;
-                        transform.localScale = new Vector3(1.0f, yScale, 1.0f);
-                    }
-                    break;
-                }
-            }
-            else
+            if (type == EObjectType.Tyball)
             {
                 // force Tyball to be hostile, despite the conversation changing it to Upset
                 attitude = EAttitude.Hostile;

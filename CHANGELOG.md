@@ -2,6 +2,8 @@
 
 ## Next release
 
+- Mages and sorceresses fall when they die and leave a body, as other people do, instead of shrinking to a flat patch of cloth on the floor. A mage's staff drops from his hand, bounces and stays beside him, though you cannot take it.
+
 - Bloodstains are no longer a few large pixels: a splash, a smear, a trail of drops or one of seven other shapes, red or green, lit by your light as the floor is. They are wet under a creature you have just killed and dry once its body is gone, and a troll leaves a pool twice as large.
 
 - The magic that sparkles in one place of level 8 is again a play of small coloured lights in the air, as in the original, where a still picture lay on the floor.

@@ -83,6 +83,76 @@ namespace Game.Scripts.CritterVariants
                 // violet, the lightning bolt's own blue (the user's choice of 30 November 2026)
                 TintCrackle(electricEffect, MissileOfSpell(castSpell) == EObjectType.MagicMissile ? MagicArrowColour : null);
             }
+            else if (newState == EState.Die && FallsOnItsBack)
+            {
+                bodySlide = RoomToLie();
+                bodySlid = 0.0f;
+            }
+        }
+
+        /// <summary>Whether it dies by the fall made for mages and sorceresses, whose outline is LyingOutline.</summary>
+        protected virtual bool FallsOnItsBack => true;
+
+        /// <summary>
+        /// The points the falling and lying body reaches farthest at, right and ahead of where it stood, in
+        /// metres: the feet slide ahead as it goes over backwards, so the head ends just behind. The wider of
+        /// the mage's and the sorceress's, measured on the models in their clips (Mage_Death_Fall.anim,
+        /// Sorceress_Death_Fall.anim).
+        /// </summary>
+        private static readonly Vector2[] LyingOutline =
+        {
+            new Vector2(0.07f, 1.42f), new Vector2(0.95f, 1.11f), new Vector2(0.60f, 0.0f), new Vector2(-0.28f, -0.53f),
+            new Vector2(-0.40f, -0.57f), new Vector2(-0.96f, -0.14f), new Vector2(-0.99f, -0.04f)
+        };
+
+        private const float SlideHeight = 0.3f;     // above a stair's step, below one a body cannot lie over
+        private const float SlideMargin = 0.03f;
+        private const float SlideSeconds = 0.6f;
+        private Vector3 bodySlide;                  // the whole way
+        private float bodySlid = 1.0f;              // the share of it gone
+
+        /// <summary>
+        /// How far the body has to move for its arms, legs and head not to end in a wall or a high step:
+        /// each point of its outline that would is brought back out, along the wall's own direction, and
+        /// the outline is tried again from there, since clearing one wall can meet another. Where there is
+        /// no room for all of it, as in a narrow passage, the last try is kept.
+        /// </summary>
+        private Vector3 RoomToLie()
+        {
+            Vector3 slide = Vector3.zero;
+            for (int tries = 0; tries < 4; ++tries)
+            {
+                bool clear = true;
+                foreach (Vector2 point in LyingOutline)
+                {
+                    Vector3 from = transform.position + slide + SlideHeight * Vector3.up;
+                    Vector3 reach = point.x * transform.right + point.y * transform.forward;
+                    if (!Physics.Raycast(from, reach.normalized, out RaycastHit hit, reach.magnitude, LayerMasks.EnvironmentOnly,
+                            QueryTriggerInteraction.Ignore))
+                    {
+                        continue;
+                    }
+                    Vector3 away = new Vector3(hit.normal.x, 0.0f, hit.normal.z);
+                    if (away.sqrMagnitude < 0.25f)
+                    {
+                        continue;   // a slope, which the body lies on
+                    }
+                    away.Normalize();
+                    slide += (Vector3.Dot(hit.point - from - reach, away) + SlideMargin) * away;
+                    clear = false;
+                }
+                if (clear)
+                {
+                    break;
+                }
+            }
+            return slide;
+        }
+
+        /// <summary>One step of the body's slide, by its controller, which no wall lets through.</summary>
+        protected virtual void SlideBody(Vector3 step)
+        {
+            cachedCharacterController.Move(step);
         }
 
         protected override Vector3 GetProjectileLaunchPosition(bool estimate)
@@ -107,6 +177,17 @@ namespace Game.Scripts.CritterVariants
         public override void Update()
         {
             base.Update();
+
+            if (state == EState.Die && bodySlid < 1.0f)
+            {
+                float t = Mathf.Min(stateTime / SlideSeconds, 1.0f);
+                float share = 3.0f * t * t - 2.0f * t * t * t;
+                if (bodySlide != Vector3.zero && cachedCharacterController != null && cachedCharacterController.enabled)
+                {
+                    SlideBody((share - bodySlid) * bodySlide);
+                }
+                bodySlid = share;
+            }
 
             if (electricEffect != null && leftHand != null && rightHand != null && effectsActive)
             {
