@@ -2,6 +2,10 @@
 
 ## Next release
 
+- Bloodstains are no longer a few large pixels: a splash, a smear, a trail of drops or one of seven other shapes, red or green, lit by your light as the floor is. They are wet under a creature you have just killed and dry once its body is gone, and a troll leaves a pool twice as large.
+
+- The magic that sparkles in one place of level 8 is again a play of small coloured lights in the air, as in the original, where a still picture lay on the floor.
+
 - The game closes quickly however many saves you have loaded: each load kept the world before it in memory, about 200 MB, and the exit took longer every time.
 
 - The inventory stays open when you throw or put down an item, so a heavy pack is emptied in one go, and when a repair is done; it closes when you ready a spell to aim from a wand, a scroll or a potion, and no longer covers the target. The rock hammer and the iron spikes stay in your hand after a use, for the next rock or door: a right click puts them away, and so does a click that finds nothing to use them on.
