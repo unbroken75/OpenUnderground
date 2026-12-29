@@ -38,9 +38,10 @@ public class Door : Lockable
     /// <summary>
     /// Which way the door swings about its hinge, +1 for a door turned the other way and -1 for the others: bit 13
     /// of the object's first word in the level data, by which the original turns the leaf (UW.EXE 0x2fc26 (do_door,
-    /// DRAWOBJ.C)).
+    /// DRAWOBJ.C)). Steeltoe's door, level 2 at 11,13, opens into the treasure room, against its data: a choice, the
+    /// user's, of 29 December 2026, so that it cannot hold the player against the wall as Steeltoe opens it.
     /// </summary>
-    public float OpenDirection => isTurned ? 1.0f : -1.0f;
+    public float OpenDirection => isTurned || (originalLevel == 2 && objectIndex == 983) ? 1.0f : -1.0f;
 
     private float openAmount;
     private bool opening;
@@ -127,7 +128,7 @@ public class Door : Lockable
     /// the lock stays as it was when the door opened (OpenDoor, UW.EXE 0x387c6, USEITEMS.C, never looks at it), and the
     /// player can close an open door whatever its lock (UseRect, USEITEMS.C), as he did in the original on 26 November
     /// 2026 at Steeltoe's and Rawstag's doors. Here the door opens again while the player is in the room or the doorway,
-    /// the answer kept to these four rather than given to every door in the game, the user's choice of 26 November 2026.
+    /// the answer kept to these three rather than given to every door in the game, the user's choice of 26 November 2026.
     /// </summary>
     /// <remarks>
     /// Each room is the floor behind the door with no other way out, found from the level's map with the other locked
@@ -167,9 +168,6 @@ public class Door : Lockable
         new RoomKeptOpen(2, 983, new RectInt(0, 17, 13, 9), new RectInt(11, 12, 5, 7)),
         // level 4, the tomb room at 13,44: both switches that work the door are in the corridor; the lock is never picked
         new RoomKeptOpen(4, 748, new RectInt(10, 43, 4, 3)),
-        // level 4, Rawstag's room behind 61,5: he opens it for a gift he likes; the lock is never picked. The door stands on
-        // the tile's south edge, so its own tile is outside, where the player stands to close it
-        new RoomKeptOpen(4, 883, new RectInt(59, 2, 3, 3)),
     };
 
     private void KeepTheRoomOpen()
@@ -1000,6 +998,13 @@ public class Door : Lockable
             spiked = false;
             opening = true;
             clipToPlay = doorOpenClip;
+
+            // Rawstag's door: no key, pick or blow opens it if it is shut again. A choice, the user's, of 29 December 2026.
+            if (originalLevel == 4 && objectIndex == 883)
+            {
+                Unlock();
+            }
+
             if (byPlayer)
             {
                 FireOpenTrigger();

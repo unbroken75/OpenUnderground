@@ -2,6 +2,8 @@
 
 ## Next release
 
+- Steeltoe's door on level 2 opens into the treasure room, and no longer holds you against the wall if you stand by it when he opens it. Rawstag's door on level 4 stays unlocked once he has opened it: shut again, nothing could open it.
+
 - The game closes quickly however many saves you have loaded: each load kept the world before it in memory, about 200 MB, and the exit took longer every time.
 
 - The inventory stays open when you throw or put down an item, so a heavy pack is emptied in one go, and when a repair is done; it closes when you ready a spell to aim from a wand, a scroll or a potion, and no longer covers the target. The rock hammer and the iron spikes stay in your hand after a use, for the next rock or door: a right click puts them away, and so does a click that finds nothing to use them on.

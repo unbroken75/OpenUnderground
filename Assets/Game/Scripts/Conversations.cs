@@ -1404,7 +1404,7 @@ public partial class Conversation
                 // through its variable; 0 opens, 1 closes, 2 toggles, anything else does nothing.
                 // The lock is left alone: OpenDoor (UW.EXE 0x387c6, USEITEMS.C) never looks at it, so
                 // a door a character opens is locked again once the player closes it (Dorna's armory,
-                // Rawstag's door, Goldthirst's treasure chamber). A door on the move is still the
+                // Goldthirst's treasure chamber). A door on the move is still the
                 // tile's door here, and Open() and Close() turn it round, as the original does.
                 int doorX = mem[Arg(3)];
                 int doorY = mem[Arg(2)];
