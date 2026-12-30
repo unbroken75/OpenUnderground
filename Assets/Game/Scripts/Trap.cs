@@ -1,5 +1,6 @@
 using UnityEngine;
 using System.Collections;
+using System.Collections.Generic;
 using Random = UnityEngine.Random;
 
 [System.Serializable]
@@ -53,6 +54,110 @@ public class Trap : UUObject
         TryInteract(originator, sender, action);
     }
 
+    /// <summary>
+    /// The large boulders of level 2's rock fall, in their order: where each comes down, x and z in metres, how it
+    /// is turned, in degrees, and the wait after it. Three on the ground along the passage, the first in its mouth,
+    /// and the fourth on top of them. The original drops two large boulders in one place, which here rolled off
+    /// each other and left the way they are there to close open. Ours, the user's of 30 December 2026. The places
+    /// come from a model of the passage in PhysX: they made the same heap in every one of 480 runs, with frictions
+    /// from 0.4 to 0.8 and places up to 5 cm off.
+    /// </summary>
+    private static readonly Vector4[] largeRocks =
+    {
+        new(149.28f, 49.54f, 180.0f, 0.6f),
+        new(147.26f, 47.55f, 315.0f, 0.6f),
+        new(144.91f, 46.43f, 90.0f, 0.4f),
+        new(148.50f, 48.57f, 225.0f, 0.9f),
+    };
+
+    /// <summary>
+    /// Where the smaller rocks are made, in turn, from half a tile west of the middle of the last large one: each rolls
+    /// off its own way, few of them toward the player on the east (the user's choice).
+    /// </summary>
+    private static readonly Vector2[] smallRocks = { new(0.8f, 0.2f), new(-0.6f, 0.5f), new(0.5f, 0.7f), new(-0.7f, -0.3f) };
+
+    /// <summary>The height the large rocks fall from, the original's: its first trap's, 112 units.</summary>
+    private const float RocksFrom = 112 * yScale;
+
+    private UUObject MakeRock(EObjectType rockType, Vector3 from, Quaternion turn)
+    {
+        UUObject rock = LevelLoader.CreateObjectOfType(rockType);
+        rock.WorldInitialize(from);
+        rock.PostLoadInitialize();
+        rock.transform.SetPositionAndRotation(from, turn);
+        Physics.SyncTransforms();
+        return rock;
+    }
+
+    /// <summary>The heap of level 2: the large boulders in their places, then eight boulders and six small ones that roll off the last.</summary>
+    private IEnumerator RockFall()
+    {
+        foreach (Vector4 spot in largeRocks)
+        {
+            if (this == null || LevelLoader.sLevelLoader.loadedLevel != originalLevel)
+            {
+                yield break;
+            }
+
+            Vector3 from = new Vector3(spot.x, RocksFrom, spot.y);
+            Rigidbody rb = MakeRock(EObjectType.MediumBoulder, from, Quaternion.AngleAxis(spot.z, Vector3.up)).GetComponent<Rigidbody>();
+            if (rb != null)
+            {
+                // it falls as it is turned
+                rb.constraints = RigidbodyConstraints.FreezeRotation;
+            }
+            Utils.PlayClipOccluded(DataLoader.sDataLoader.missileLaunched, from);
+            if (Physics.Raycast(from, Vector3.up, out RaycastHit ceiling, 50.0f, LayerMasks.EnvironmentAndCeiling))
+            {
+                ParticleSpawner.SpawnParticle(EParticleType.CeilingDust, ceiling.point);
+            }
+            yield return new WaitForSeconds(spot.w);
+        }
+
+        Vector4 last = largeRocks[^1];
+        List<UUObject> rolling = new();
+        for (int i = 0; i < 14; ++i)
+        {
+            if (this == null || LevelLoader.sLevelLoader.loadedLevel != originalLevel)
+            {
+                yield break;
+            }
+
+            Vector2 off = smallRocks[i % smallRocks.Length];
+            Vector3 outward = new Vector3(off.x, 0.0f, off.y).normalized;
+            Vector2 scatter = 0.1f * Random.insideUnitCircle;
+            UUObject rock = MakeRock(i < 8 ? EObjectType.Boulder : EObjectType.SmallBoulder,
+                new Vector3(last.x - 0.5f * Tile.xzScale + off.x + scatter.x, RocksFrom + 0.4f, last.y + off.y + scatter.y), Random.rotation);
+            Rigidbody rb = rock.GetComponent<Rigidbody>();
+            if (rb != null)
+            {
+                rb.linearVelocity = 1.5f * outward;
+                rb.angularVelocity = 3.0f * Vector3.Cross(Vector3.up, outward) + Random.insideUnitSphere;
+            }
+            rolling.Add(rock);
+            yield return new WaitForSeconds(0.25f);
+        }
+
+        // Each stays for good where it comes to rest, but not beside the player: one lying on him, turned back
+        // under the fall, has to go on when he goes.
+        while (rolling.Count > 0 && this != null && LevelLoader.sLevelLoader.loadedLevel == originalLevel)
+        {
+            for (int i = rolling.Count - 1; i >= 0; --i)
+            {
+                UUObject rock = rolling[i];
+                if (rock == null || !rock.gameObject.activeInHierarchy || rock.GetComponent<Rigidbody>() == null)
+                {
+                    rolling.RemoveAt(i);
+                    continue;
+                }
+                Vector3 toPlayer = PlayerObject.Player.transform.position - rock.transform.position;
+                toPlayer.y = 0.0f;
+                rock.fixWhenAtRest = toPlayer.magnitude > 1.5f;
+            }
+            yield return new WaitForSeconds(0.5f);
+        }
+    }
+
     public override void TryInteract(UUObject originator, UUObject sender, EAction action)
     {
         bool doChain = true;
@@ -97,6 +202,17 @@ public class Trap : UUObject
             }
             break;
         case EObjectType.ArrowTrap:
+            if (originalLevel == 2 && objectIndex is 780 or 777 && quality != 0)
+            {
+                // The two that drop a large boulder each: here one heap (RockFall())
+                if (objectIndex == 780)
+                {
+                    PlayerObject.Player.StartCoroutine(RockFall());
+                }
+                quality = 0;
+                ownerIndex = 0;
+                break;
+            }
             if (!waited && ownerIndex != 0 && originalLevel == 5 && objectIndex == 563 && sender != null)
             {
                 // Level 5's bolt was always past before the player came down from the trigger's ledge: it

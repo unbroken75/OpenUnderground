@@ -6015,7 +6015,7 @@ public class Inventory : MonoBehaviour
                     }
 
                     itemToThrow.RefreshBodyMass();
-                    float speed = throwForce * FullThrowSpeed(itemToThrow.BodyMass());
+                    float speed = throwForce * FullThrowSpeed(itemToThrow.ThrownMass());
                     foreach (Rigidbody rig in itemToThrow.GetComponentsInChildren<Rigidbody>())
                     {
                         rig.isKinematic = false;

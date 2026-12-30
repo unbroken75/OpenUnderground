@@ -1796,10 +1796,11 @@ public class UUObject : LevelObject
 
     /// <summary>
     /// The mass of the object's body in kilograms: its weight in COMOBJ.DAT with what it holds, a stone being
-    /// 2 kg, so a dagger is 1.6 kg, a chair 16 and a boulder 25.6; a type the data gives no weight is 1 kg. The
+    /// 2 kg, so a dagger is 1.6 kg and a chair 16; a type the data gives no weight is 1 kg. The
     /// exceptions: the nightstand, which has no weight there; the orb, whose 0.4 stones rolled away at a touch
-    /// (5 kg, the user's choice); the anvil and the large boulder, whose 0.4 and 0 stones are no weight at all
-    /// for things nothing moves (<see cref="IsFixedOnceAtRest"/>).
+    /// (5 kg, the user's choice); the anvil, whose 0.4 stones are no weight at all for a thing nothing moves
+    /// (<see cref="IsFixedOnceAtRest"/>); and the boulders, 1000, 400 and 100 kg from the large to the small, too light
+    /// at the data's 0, 25.6 and 6.4 (the user's choice of 30 December 2026).
     /// </summary>
     public float BodyMass()
     {
@@ -1810,12 +1811,29 @@ public class UUObject : LevelObject
         case EObjectType.Orb:
             return 5.0f;
         case EObjectType.Anvil:
-        case EObjectType.MediumBoulder:
             return 200.0f;
+        case EObjectType.LargeBoulder:
+        case EObjectType.MediumBoulder:
+            return 1000.0f;
+        case EObjectType.Boulder:
+            return 400.0f;
+        case EObjectType.SmallBoulder:
+            return 100.0f;
         }
 
+        return DataMass();
+    }
+
+    private float DataMass()
+    {
         int w = weightWithContents;
         return w > 0 ? w * (KgPerStone / 10.0f) : 1.0f;
+    }
+
+    /// <summary>The mass a throw counts: the body's, but the data's for the boulders that can be thrown, as before they were made heavy.</summary>
+    public float ThrownMass()
+    {
+        return type is EObjectType.Boulder or EObjectType.SmallBoulder ? DataMass() : BodyMass();
     }
 
     /// <summary>Gives the object's bodies its mass now: at its creation, and before a throw, when a pile or a bag may have changed.</summary>
@@ -1849,7 +1867,7 @@ public class UUObject : LevelObject
 
     /// <summary>
     /// The push of a walk, in newtons. The floor's friction takes 0.6 g of it, so it moves a body of up to
-    /// 68 kg: the orb (5 kg) at 74 m/s2, a chair (16 kg) at 19, the nightstand (24) at 11, a boulder (25.6) at 10.
+    /// 68 kg: the orb (5 kg) at 74 m/s2, a chair (16 kg) at 19, the nightstand (24) at 11; a boulder (400) stays.
     /// </summary>
     private const float PushForce = 400.0f;
 
