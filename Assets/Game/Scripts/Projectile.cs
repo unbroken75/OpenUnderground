@@ -193,6 +193,38 @@ public class Projectile : UUObject
     }
 
     /// <summary>
+    /// How much faster than in the original every missile flies: three quarters more. Ours, the user's choice
+    /// of 30 December 2026, after half more was tried and was still too slow: the player here steps aside much faster than the original's, and at today's frame
+    /// rates a missile is seen far better than in 1992, so at the original's own speeds it would be too easy
+    /// to dodge. The fireball flies as fast as the lightning bolt. The acid slug's spit and the mage's knife have speeds of their own (Critter.LaunchProjectile()).
+    /// </summary>
+    private const float FasterThanOriginal = 1.75f;
+
+    /// <summary>What the original's unit of speed, 47/256 of a tile a second, is here, in metres a second.</summary>
+    private const float SpeedUnit = FasterThanOriginal * 47.0f / 256.0f * Tile.xzScale;
+
+    /// <summary>
+    /// How fast a missile flies: its row's speed in OBJECTS.DAT (UW.EXE 0x27ef1 (missile_fire, MISSILE.C)),
+    /// raised by three quarters (FasterThanOriginal). 14.5 m/s for a sling stone and a magic missile, 19.3
+    /// for a lightning bolt, 21.2 for an arrow, 25.1 for a crossbow bolt. A fireball takes the lightning bolt's:
+    /// at its own, 23.1, it was too fast (the user's choice).
+    /// </summary>
+    public static float FlightSpeed(EObjectType missileType)
+    {
+        if (missileType == EObjectType.Fireball)
+        {
+            missileType = EObjectType.LightningBolt;
+        }
+        return SpeedUnit * DataLoader.sDataLoader.objectsData.missileStats[(int)missileType & 15].speed;
+    }
+
+    /// <summary>
+    /// How fast an arrow trap throws whatever it throws: 20 of the original's units (UW.EXE 0x27e9c
+    /// (trap_fire, MISSILE.C)), raised as every missile's (FasterThanOriginal).
+    /// </summary>
+    public const float TrapFlightSpeed = 20.0f * SpeedUnit;
+
+    /// <summary>
     /// How far the blast of a fireball or a lightning bolt reaches from where it stops. Ours: the
     /// original blasts the one tile, 3 m a side, where the missile comes to rest (UW.EXE 0x2be7f,
     /// 0x3abca), so how far it reaches depends on where in the tile it stops; a sphere around the
@@ -576,11 +608,32 @@ public class Projectile : UUObject
                         shooter.MissileMissed(transform.position);
                     }
                     HitSomething();
+                    if (type is EObjectType.SlingStone or EObjectType.Arrow or EObjectType.CrossbowBolt)
+                    {
+                        // One that is kept falls from where it was a frame ago, still clear of what it met: left
+                        // here, with its point in the floor, a thin bolt sank through it.
+                        transform.position = oldPos;
+                        Rigidbody rb = GetComponentInChildren<Rigidbody>();
+                        if (rb != null)
+                        {
+                            rb.position = oldPos;
+                        }
+                    }
                     break;
                 }
             }
         }
-        
+
+        if (doDamage && type is EObjectType.Arrow or EObjectType.CrossbowBolt)
+        {
+            // it falls in flight, and points where it goes
+            Rigidbody rb = GetComponentInChildren<Rigidbody>();
+            if (rb != null && rb.linearVelocity.sqrMagnitude > 1.0f)
+            {
+                transform.rotation = Quaternion.LookRotation(rb.linearVelocity);
+            }
+        }
+
         oldPos = transform.position;
     }
 

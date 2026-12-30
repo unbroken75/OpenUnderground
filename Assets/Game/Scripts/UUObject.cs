@@ -1967,9 +1967,13 @@ public class UUObject : LevelObject
         // its centre, and could stay in the rock with the centre in the open
         if (IsInTheOpen(rb.worldCenterOfMass, CentreThroughFloor) && IsInTheOpen(rb.position, OriginThroughFloor))
         {
-            hasOpenPose = true;
-            openPosition = rb.position;
-            openRotation = rb.rotation;
+            // not one with its centre already under the floor, where it would only sink again
+            if (IsInTheOpen(rb.worldCenterOfMass, 0.0f))
+            {
+                hasOpenPose = true;
+                openPosition = rb.position + CentreThroughFloor * Vector3.up;
+                openRotation = rb.rotation;
+            }
         }
         else if (hasOpenPose)
         {

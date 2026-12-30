@@ -4179,8 +4179,7 @@ public class Magic : MonoBehaviour
             Rigidbody rb = proj.gameObject.GetComponent<Rigidbody>();
             if (rb != null)
             {
-                // set velocity
-                rb.linearVelocity = 10.0f * dir;
+                rb.linearVelocity = Projectile.FlightSpeed(type) * dir;
             }
             proj.doDamage = true;
         }

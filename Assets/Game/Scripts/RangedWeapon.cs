@@ -11,11 +11,13 @@ public class RangedWeapon : WeaponBase
     public float spawnForward;
     public float spawnOffset;
     [Tooltip("How far toward the weapon hand the missile leaves from, in metres.")]
-    public float spawnSide = 0.1f; // 0.2 on the bows, 0.6 on the sling
+    public float spawnSide = 0.1f; // 0.2 on the bows and the sling
 
-    /// <summary>The farthest point along the view a missile is aimed at, in metres.</summary>
-    private const float AimDistance = 40.0f;
-    public float spawnVelocity;
+    /// <summary>
+    /// How far along the view a shot falls back onto the crosshair: three tiles and a half, two for the sling,
+    /// whose slower stone would go too high on the way.
+    /// </summary>
+    private float AimDistance => (type == EObjectType.Sling ? 2.0f : 3.5f) * Tile.xzScale;
 
     public Transform bowRoot;
     public GameObject projectileRoot;
@@ -566,7 +568,6 @@ public class RangedWeapon : WeaponBase
     {
         // check we still have ammo
         EObjectType ammoType = GetAmmoType();
-        bool useGravity = type is EObjectType.Sling;
 
         UUObject ammo = Inventory.sInv.FindObjectInInventory(ammoType);
         if (ammo != null && !HasRoomToShoot(ammoType))
@@ -598,16 +599,14 @@ public class RangedWeapon : WeaponBase
             Projectile proj = ammo as Projectile;
             if (proj != null)
             {
-                // The missile leaves from beside the eye, toward the weapon hand, so it is aimed at
-                // what the crosshair is on - a creature or a wall, the first thing along the view - or
-                // at a point far ahead when there is nothing within reach. Fired parallel to the view
-                // it would land as far to the side of the crosshair as it started.
-                int aimMask = (1 << LayerMask.NameToLayer("Characters")) | LayerMasks.EnvironmentAndCeiling;
-                Transform eye = PlayerObject.Player.mainCamera.transform;
-                Vector3 aimPoint = Physics.Raycast(eye.position, dir, out RaycastHit hit, AimDistance, aimMask)
-                    ? hit.point
-                    : eye.position + AimDistance * dir;
+                // Every shot is raised by the same, whatever is under the crosshair, so that the player learns it:
+                // what it takes to fall back onto the crosshair AimDistance away, where it also comes in from the
+                // weapon hand's side. Nearer it goes over the crosshair, farther it falls under it. The user's choice
+                // of 30 December 2026: raised by the distance of what was aimed at, it could not be foreseen.
+                Vector3 aimPoint = PlayerObject.Player.mainCamera.transform.position + AimDistance * dir;
                 dir = (aimPoint - start).normalized;
+                float speed = Projectile.FlightSpeed(ammoType);
+                float lift = -0.5f * Physics.gravity.y * AimDistance / (speed * speed);
                 
                 proj.projectileOwner = PlayerObject.Player.gameObject;
                 proj.launcherAccuracy = AccuracyOfShot;
@@ -621,17 +620,11 @@ public class RangedWeapon : WeaponBase
                 Rigidbody rb = proj.gameObject.GetComponent<Rigidbody>();
                 if (rb != null)
                 {
-                    if (useGravity)
-                    {
-                        // add a bit of up
-                        rb.linearVelocity = spawnVelocity * (dir + 0.1f * Vector3.up);
-                    }
-                    else
-                    {
-                        // set velocity
-                        rb.linearVelocity = spawnVelocity * dir;
-                        rb.useGravity = false;
-                    }
+                    // An arrow and a bolt fall in flight like a sling stone, as in the original, where only
+                    // the fireball, the lightning bolt and the magic missile fly straight (UW.EXE 0x2bd4a
+                    // (mob_init, OBJPHYS.C)).
+                    rb.useGravity = true;
+                    rb.linearVelocity = speed * (dir + lift * Vector3.up);
                 }
                 Utils.PlayClip2d(successfulShot);
                 PlayerObject.Player.MakeNoise(15);

@@ -7542,6 +7542,22 @@ public class Critter : UUObject
         return speed * (Mathf.Cos(angle) * heading + Mathf.Sin(angle) * Vector3.up);
     }
 
+    /// <summary>
+    /// The height a sling stone is thrown to at its target: the head one time in three, else the chest, the
+    /// original's odds for a blow in the upper half of a body (UW.EXE 0x2441a (pickloc, COMBAT.C)). The
+    /// original's allows too little for the fall (UW.EXE 0x1af71 (compute_trz_or_try_rather, AI.C)) and
+    /// comes to the head from near but to the belly and the feet from three tiles on; tried in play, those
+    /// looked too low (the user's choice of 30 December 2026).
+    /// </summary>
+    private float GetStoneHeight()
+    {
+        CharacterController body = attackTarget != null && attackTarget.hp > 0
+            ? attackTarget.cachedCharacterController
+            : PlayerObject.Player.cachedCharacterController;
+        float share = Random.Range(0, 3) == 0 ? 0.47f : Random.Range(0.2f, 0.3f);
+        return body.transform.TransformPoint(body.center).y + share * body.height;
+    }
+
     protected virtual void LaunchProjectile()
     {
         // A shot is thrown, also one a caster throws by hand (Caster.ThrowKnifeEvent()): a critical
@@ -7575,7 +7591,7 @@ public class Critter : UUObject
             Rigidbody rb = proj.gameObject.GetComponent<Rigidbody>();
             if (rb != null)
             {
-                float projectileSpeed = 14.0f;
+                float projectileSpeed = Projectile.FlightSpeed(projectileType);
 
                 if (projectileType is EObjectType.Acid or EObjectType.Knife)
                 {
@@ -7586,10 +7602,10 @@ public class Critter : UUObject
                 else if (rb.useGravity)
                 {
                     // calculate velocity to hit the target
-                    // about 10m/s horizontally
                     Vector3 vel = endPos - startPos;
                     vel.y = 0.0f;
                     float xzDist = vel.magnitude;
+                    endPos.y = GetStoneHeight();
                     vel = projectileSpeed * vel / xzDist;
                     float t = xzDist / projectileSpeed;
                     float g = Physics.gravity.y;

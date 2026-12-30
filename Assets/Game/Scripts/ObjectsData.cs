@@ -28,7 +28,8 @@ public class ObjectsData
            the eight projectiles (16-23) first, then the eight launchers (24-31).
 
            0000   Int8   damage, for a projectile; 3 for every launcher, so meaningless there
-           0001   Int8   unknown
+           0001   Int8   how fast a projectile flies over the ground, in 47/256 of a tile a second
+                         (UW.EXE 0x2b5dc (get_phys_data, OBJPHYS.C)); Projectile.FlightSpeed()
            0002   Int8   one byte read two ways, and the half it belongs to decides which
 
            The launcher half checks out: the ammunition values give sling -> sling stone,
@@ -44,7 +45,7 @@ public class ObjectsData
            fireball, the lightning bolt, the acid and the magic missile. That one test is how the
            original keeps the character out of a spell's damage. */
         public int damage;
-        public int unk;
+        public int speed;
         public int ammo;
         public int marker;
     }
@@ -283,7 +284,7 @@ roll even there (UW.EXE 0x1b8fa); bits 1-7: its chance of a spell (0x19ca2, 0x19
         for (int i = 0; i < missileStats.Length; ++i)
         {
             missileStats[i].damage = stream.GetByte();
-            missileStats[i].unk = stream.GetByte();
+            missileStats[i].speed = stream.GetByte();
             missileStats[i].marker = stream.GetByte();
             missileStats[i].ammo = missileStats[i].marker + 16; // stored as an offset into them
         }

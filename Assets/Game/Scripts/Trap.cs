@@ -35,6 +35,24 @@ public class Trap : UUObject
     // How many creatures the repopulation has made with this trap (DoCreateObjectTrap()).
     private int repopulationCopiesMade;
     
+    // Whether an arrow trap that waits before it fires has waited (FireAfter()).
+    private bool waited;
+
+    /// <summary>
+    /// Fires an arrow trap once <paramref name="wait"/> is over, unless the player has left the level or loaded a
+    /// game. Run by the player: a trap in no tile may be inactive, and could run nothing.
+    /// </summary>
+    private IEnumerator FireAfter(object wait, UUObject originator, UUObject sender, EAction action)
+    {
+        yield return wait;
+        if (this == null || LevelLoader.sLevelLoader.loadedLevel != originalLevel)
+        {
+            yield break;
+        }
+        waited = true;
+        TryInteract(originator, sender, action);
+    }
+
     public override void TryInteract(UUObject originator, UUObject sender, EAction action)
     {
         bool doChain = true;
@@ -79,13 +97,26 @@ public class Trap : UUObject
             }
             break;
         case EObjectType.ArrowTrap:
+            if (!waited && ownerIndex != 0 && originalLevel == 5 && objectIndex == 563 && sender != null)
+            {
+                // Level 5's bolt was always past before the player came down from the trigger's ledge: it
+                // leaves as he steps off it, and meets him as he falls. Ours (the user's tests of 30 December 2026).
+                float edge = sender.initialTile.y * Tile.xzScale - 0.3f;
+                PlayerObject.Player.StartCoroutine(FireAfter(new WaitUntil(() => PlayerObject.Player.transform.position.z < edge),
+                    originator, sender, action));
+                return;
+            }
+            waited = false;
             {
                 EObjectType typeToCreate = (EObjectType)((quality << 5) | ownerIndex);
                 if (typeToCreate != 0)
                 {
                     // arrow can refer to anything really - e.g., a boulder
                     UUObject arrow = LevelLoader.CreateObjectOfType(typeToCreate);
-                    Tile t = sender != null ? sender.initialTile : initialTile;
+                    // From the trap's own tile, not from the trigger's, where the player stands; a trap that
+                    // another trap fires is in no tile, and takes that one's (UW.EXE 0x83b3b (UseTrigger,
+                    // TRIGGER.C) hands the tile down the chain).
+                    Tile t = sender is Trap || (sender != null && initialTile == null) ? sender.initialTile : initialTile;
                     if (t != null)
                     {
                         arrow.x = x;
@@ -94,18 +125,6 @@ public class Trap : UUObject
                         arrow.WorldInitialize(t, t.x, t.y);
                         arrow.PostLoadInitialize();
                         Debug.Log($"Trap spawned {arrow.name} ({typeToCreate})");
-
-                        // Level 5's crossbow-bolt trap (object 563) hangs near the ceiling, and its bolt came
-                        // down on the player from above, too fast to be seen. Ours, the user's choice of
-                        // 28 November 2026: it leaves from tile 19,48, in front of him as he steps on the
-                        // trigger at 19,51, at the height it is aimed at, so it flies flat toward him.
-                        if (originalLevel == 5 && objectIndex == 563 && PlayerObject.Player != null)
-                        {
-                            Vector3 start = LevelLoader.GetTile(19, 48).GetCenter();
-                            start.y = PlayerObject.Player.transform.position.y + 1.0f;
-                            arrow.transform.position = start;
-                            Physics.SyncTransforms();
-                        }
 
                         // Whatever it throws leaves with the original's sound 10 (Whoosh): the trap fires it
                         // through the routine every missile takes (UW.EXE 0x27ef1 (missile_fire, MISSILE.C),
@@ -127,26 +146,42 @@ public class Trap : UUObject
                             }
                         }
                         
-                        // fire it at the player. depending on mass, will reach
+                        // It flies the way the trap faces, 2/256 of a turn to the right, and not at the player
+                        // (UW.EXE 0x27e9c (trap_fire, MISSILE.C)).
                         if (arrow is Projectile or Bones)
                         {
                             Rigidbody rb = arrow.GetComponentInChildren<Rigidbody>();
                             if (rb != null)
                             {
-                                Vector3 target = PlayerObject.Player.transform.position;
-                                target.y += 1.0f;
-                                Vector3 off = (target - arrow.transform.position).normalized;
-                                arrow.transform.LookAt(target);
-                                float force = 10.0f;
                                 Projectile projectile = arrow as Projectile;
                                 if (projectile != null)
                                 {
                                     projectile.doDamage = true;
                                     projectile.projectileOwner = gameObject;
-                                    force = 30.0f;
                                 }
-                                // times the mass, which comes from the data: the same speed as ever
-                                rb.AddForce(force * rb.mass * off, ForceMode.Impulse);
+
+                                // The original's leaves a little upward, at 1.5 m/s for 11 along, and falls at
+                                // 12 m/s2. Faster than that it would pass over the player it was laid for, so
+                                // its climb or dive is the one that crosses the original's path at the
+                                // trigger's tile.
+                                float reach = sender != null && sender.initialTile != null
+                                    ? Vector3.ProjectOnPlane(sender.initialTile.GetGridCenter() - t.GetGridCenter(), Vector3.up).magnitude
+                                    : 0.0f;
+                                const float OriginalSpeed = 11.0f;
+                                float rise = 1.5f / OriginalSpeed - 0.5f * 12.0f * reach / (OriginalSpeed * OriginalSpeed);
+                                float climb = Projectile.TrapFlightSpeed * rise
+                                    - 0.5f * Physics.gravity.y * reach / Projectile.TrapFlightSpeed;
+                                Vector3 heading = Quaternion.AngleAxis(45.0f * angle + 360.0f * 2.0f / 256.0f, Vector3.up) * Vector3.forward;
+                                if (originalLevel == 5 && objectIndex == 563)
+                                {
+                                    // Along its heading it runs by the wall, and passes beside a body narrower than
+                                    // the original's: turned to where the player comes down, a tile and a bit ahead of him.
+                                    heading = PlayerObject.Player.transform.position + 3.6f * Vector3.back - arrow.transform.position;
+                                    heading.y = 0.0f;
+                                    heading.Normalize();
+                                }
+                                rb.linearVelocity = Projectile.TrapFlightSpeed * heading + climb * Vector3.up;
+                                arrow.transform.forward = rb.linearVelocity.normalized;
                             }
                         }
                     }
