@@ -2,6 +2,8 @@
 
 ## Next release
 
+- An item you throw is no longer lost under the floor: a thin one, a sword or a bolt, could go through it, and now it comes back where it fell. One you had picked up elsewhere went back to the tile you took it from, or to the same tile of the level you were on.
+
 - The preview of a save shows the portrait of its character, in the top right corner of the picture, so the saves of different characters are told apart at a glance. A save made before this release shows it once you save over it.
 
 - When the weapon in your hand breaks you fight on with your fists. The hand was left empty, with no fist to raise and no way to strike, until you took up another weapon or loaded a game. And your bare hand has the skin of your portrait: it was the same dark hand for every character.
