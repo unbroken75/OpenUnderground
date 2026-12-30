@@ -92,9 +92,21 @@ namespace Game.Scripts.CritterVariants
         {
             if (type == EObjectType.Tyball)
             {
-                return movementType == EMovementType.Flying
-                    ? new[] { "Cast_Fly", "Throw_Knife_Fly" }
-                    : new[] { "Cast1", "Cast2", "Throw_Knife" };
+                // The knife or a spell, and which spell, before the clip: a fireball with no room to leave him, or
+                // that would burst on him, is not begun, and he throws the knife. On the ground the knife is one
+                // attack in three, in the air one in two; the sweep with the crackle is Sheet Lightning's.
+                bool flying = movementType == EMovementType.Flying;
+                castSpell = Random.Range(0, flying ? 2 : 3) == 0 ? -1 : RollAttackSpell();
+                if (castSpell >= 0 && !HasRoomForSpell(castSpell))
+                {
+                    castSpell = -1;
+                }
+                return new[]
+                {
+                    castSpell < 0 ? (flying ? "Throw_Knife_Fly" : "Throw_Knife")
+                        : flying ? "Cast_Fly"
+                        : MissileOfSpell(castSpell) == 0 ? "Cast2" : "Cast1"
+                };
             }
             // In the melee band a mage throws its knife, or strikes with its staff; it casts from
             // farther off (GetCastStates()).

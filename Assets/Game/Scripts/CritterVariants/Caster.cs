@@ -125,8 +125,8 @@ namespace Game.Scripts.CritterVariants
         {
             // A cast throws the spell rolled for it, whatever the clip says: none for one that does
             // nothing or for a summoning (Mage.LaunchProjectile()). The knife is the clip's.
-            // Tyball casts from his attack's clips (Mage.GetAttackCandidateStates()), with the spell rolled for
-            // the cast (Critter.ProjectileEvent()).
+            // Tyball casts from his attack's clips (Mage.GetAttackCandidateStates()), which rolls the spell for
+            // them, or -1 for the knife.
             if ((state == EState.ProjectileAttack || type == EObjectType.Tyball) && castSpell >= 0)
             {
                 return MissileOfSpell(castSpell);
@@ -164,7 +164,7 @@ namespace Game.Scripts.CritterVariants
 
             if (spell != Magic.ESpell.Curse && HasRoomToLaunch(GetProjectileType()))
             {
-                Utils.PlayClipOccluded(Magic.sMagic.castSpellSound[(int)spell], transform.position);
+                PlaySpellSound(spell);
             }
             
             base.LaunchProjectile();

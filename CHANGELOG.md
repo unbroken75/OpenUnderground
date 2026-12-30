@@ -2,6 +2,8 @@
 
 ## Next release
 
+- A creature's spell is heard from as far as it is cast, a healing one too when nothing comes of it, as in the original. And a creature with no room for a spell no longer goes through its motions for nothing: it casts another, or backs away to make room, or fights hand to hand, and Tyball, with you next to him, throws his knife.
+
 - Every missile flies at its own speed, the original's raised by three quarters, since you step aside much faster here than there: your fireball and your lightning bolt are twice as fast as they were, a crossbow bolt is faster than an arrow, and a goblin's stone slower than either, so you can see it coming and dodge it. Arrows and bolts now fall in flight, as in the original: a shot comes down onto the crosshair three tiles and a half away, two with a sling, so aim a little low at a near target and a little high at a far one. A goblin's stone comes at your chest or your head.
 
 - An arrow trap fires from where it is, the way it faces, as in the original: it used to fire from under your feet and straight at you, too fast to be seen. The bolt of level 5 meets you as you come down.

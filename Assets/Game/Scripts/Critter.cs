@@ -1545,6 +1545,48 @@ public class Critter : UUObject
         stateTime = BackOnMaxTime;
     }
 
+    /// <summary>Whether the step in progress makes room for a spell (TryMakeRoom()).</summary>
+    private bool makingRoom;
+
+    /// <summary>A spell was refused as it left, for want of room: the stance after the cast begins by making it.</summary>
+    private bool makeRoomDue;
+
+    /// <summary>
+    /// A creature that sees its target and has no room for its spell backs away from it, facing it, until
+    /// there is room or for BackOnMaxTime, and casts; not from farther than CasterBackOffStart, where it is no
+    /// nearness that takes the room, and not twice running. With a wall or a drop behind it, or no room made,
+    /// it goes in to fight hand to hand. The user's rule of 30 December 2026; the original's creature starts the
+    /// cast and loses it (UW.EXE 0x282b1 (push_missile, MISSILE.C)).
+    /// </summary>
+    private bool TryMakeRoom()
+    {
+        if (backedOn || !StepsInCombat() || cachedCharacterController == null || !cachedCharacterController.enabled
+            || GetDistanceToTarget() > CasterBackOffStart || !HasShotView(0.0f) || HasRoomForAShot())
+        {
+            return false;
+        }
+        Vector3 away = transform.position - GetTargetFootPos();
+        away.y = 0.0f;
+        if (away.sqrMagnitude < 1e-6f || !IsCombatStepSafe(away.normalized))
+        {
+            return false;
+        }
+
+        if (state != EState.CombatIdle)
+        {
+            SetState(EState.CombatIdle);
+        }
+        backedOn = true;
+        makingRoom = true;
+        combatStepDirection = away.normalized;
+        combatStepSpeed = CastsFromRange ? WalkSpeed : 2 * CreatureSpeedUnit;
+        combatStepTime = BackOnMaxTime;
+        combatStepDecisionTime = BackOnMaxTime;
+        stateTime = BackOnMaxTime;
+        ChangeAnimation("Walk");
+        return true;
+    }
+
     /// <summary>Whether the combat step goes away from the target, not aside.</summary>
     private bool IsSteppingBack()
     {
@@ -1579,21 +1621,22 @@ public class Critter : UUObject
         combatStepTime -= WorldTime.DeltaTime;
         backOnTime -= WorldTime.DeltaTime;
         bool backingOn = backOnTime > 0.0f && IsWithinMelee(MeleeBand + BackOnMargin);
-        if (combatStepTime > 0.0f && (backingOn || dodging || (closingIn ? MustCloseIn(0.0f) : IsCrowdedInCombat()))
+        if (combatStepTime > 0.0f && (backingOn || (makingRoom && !HasRoomForAShot()) || dodging || (closingIn ? MustCloseIn(0.0f) : IsCrowdedInCombat()))
             && IsCombatStepSafe(combatStepDirection))
         {
             MoveCombatStep();
             return true;
         }
-        if (combatStepTime > 0.0f && backOnTime > 0.0f)
+        if (combatStepTime > 0.0f && (backOnTime > 0.0f || makingRoom))
         {
-            // Out of its melee band, or no more room behind it: it decides again at once, and its
+            // Out of its melee band, with room for its spell, or no more room behind it: it decides again at once, and its
             // shot or its swing is due.
             combatStepDecisionTime = 0.0f;
             stateTime = 0.0f;
         }
         combatStepTime = 0.0f;
         backOnTime = 0.0f;
+        makingRoom = false;
 
         if (combatStepDecisionTime <= 0.0f)
         {
@@ -3421,13 +3464,9 @@ public class Critter : UUObject
         // flinch again (TryDamage()).
         flinchSpent = false;
 
-        // Tyball casts from the clips of his attack too, in the melee band: there the spell is rolled here
-        // from his row's first two, Fireball eleven times in sixteen and Sheet Lightning five, as the
-        // original's attack rolls them (UW.EXE 0x19d4f, crit_magik_attack, AI.C); his third, a heal, does
-        // nothing from a creature and is not an attack. From afar his cast state rolls it (ChooseCastSpell()).
-        if (type == EObjectType.Tyball && state != EState.ProjectileAttack)
+        if (state == EState.ProjectileAttack || type == EObjectType.Tyball)
         {
-            castSpell = Random.Range(0, 16) < 11 ? stats.Spells[0] : stats.Spells[1];
+            ChooseSpellWithRoom();
         }
 
         // Sheet Lightning and Flame Wind are no missiles: the storm of the player's spell, from the creature
@@ -3438,8 +3477,7 @@ public class Critter : UUObject
             if (!IsOnNoMagicTile())
             {
                 bool flameWind = castSpell == SpellFlameWind;
-                Utils.PlayClipOccluded(Magic.sMagic.castSpellSound[(int)(flameWind ? Magic.ESpell.FlameWind : Magic.ESpell.SheetLightning)],
-                    transform.position);
+                PlaySpellSound(flameWind ? Magic.ESpell.FlameWind : Magic.ESpell.SheetLightning);
                 if (flameWind)
                 {
                     Magic.sMagic.CastFlameWind(this);
@@ -3803,6 +3841,7 @@ public class Critter : UUObject
             combatStepTime = 0.0f;
             combatStepDecisionTime = 0.0f;
             backOnTime = 0.0f;
+            makingRoom = false;
             lastStepUnits = 0;
             dodging = false;
             closingIn = false;
@@ -3868,6 +3907,7 @@ public class Critter : UUObject
             // the place of the stone.
             castSpell = Slings ? -1 : forcedCastSpell >= 0 ? forcedCastSpell : ChooseCastSpell();
             forcedCastSpell = -1;
+            ChooseSpellWithRoom();
             ChangeAnimation("ProjectileAttack");
             stateTime = 1.0f; // when the projectile is generated
             Music.InCombat(this);
@@ -4166,8 +4206,20 @@ public class Critter : UUObject
         return !advancingAfterMiss && HasShotLine(distanceOffset);
     }
 
-    /// <summary>Whether the creature has a missile and a clear line to its target within 12 m.</summary>
+    /// <summary>Whether the creature has a missile, a clear line to its target within 12 m, and room for it to leave.</summary>
     private bool HasShotLine(float distanceOffset)
+    {
+        return HasShotView(distanceOffset) && HasRoomForAShot();
+    }
+
+    /// <summary>Whether one of the two spells a creature casts from afar has room to leave it; a slinger always has.</summary>
+    private bool HasRoomForAShot()
+    {
+        return Slings || HasRoomForSpell(stats.Spells[0]) || HasRoomForSpell(stats.Spells[1]);
+    }
+
+    /// <summary>Whether the creature has a missile and a clear line to its target within 12 m.</summary>
+    private bool HasShotView(float distanceOffset)
     {
         // No spell is started on a tile that forbids magic: UW.EXE 0x19d4f (crit_magik_attack, AI.C) asks
         // UW.EXE 0x343a4 (anti_magic_p, SPELLS.C) of the creature's own tile. A sling or a bow is no spell.
@@ -4195,6 +4247,49 @@ public class Critter : UUObject
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// Whether a spell cast now could leave the creature (HasRoomToLaunch()): asked before a cast is begun, so
+    /// that it is not begun for nothing, and again as the missile leaves. A spell that is no missile always
+    /// can; an empty slot cannot.
+    /// </summary>
+    protected bool HasRoomForSpell(int spell)
+    {
+        if (spell == NoSpell)
+        {
+            return false;
+        }
+        EObjectType missile = MissileOfSpell(spell);
+        return missile == 0 || HasRoomToLaunch(missile);
+    }
+
+    /// <summary>
+    /// A cast whose spell has no room to leave is the other of the creature's first two, if that one has: asked
+    /// as the cast begins and again as the spell leaves, since the target may have come near meanwhile. So
+    /// Tyball's fireball, which would burst on him, ends as Sheet Lightning.
+    /// </summary>
+    private void ChooseSpellWithRoom()
+    {
+        if (castSpell < 0 || HasRoomForSpell(castSpell))
+        {
+            return;
+        }
+        int other = castSpell == stats.Spells[0] ? stats.Spells[1] : stats.Spells[0];
+        if (HasRoomForSpell(other))
+        {
+            castSpell = other;
+        }
+    }
+
+    /// <summary>
+    /// The spell of a cast in the melee band, Tyball's: one of the first two of his row, Fireball eleven times
+    /// in sixteen and Sheet Lightning five, as the original's attack rolls them (UW.EXE 0x19d4f
+    /// (crit_magik_attack, AI.C)); his third, a heal, does nothing from a creature and is not an attack.
+    /// </summary>
+    protected int RollAttackSpell()
+    {
+        return Random.Range(0, 16) < 11 ? stats.Spells[0] : stats.Spells[1];
     }
 
     /// <summary>Whether what the creature throws from afar is a spell: a cast, or a spell's missile.</summary>
@@ -4387,13 +4482,26 @@ public class Critter : UUObject
     /// </summary>
     private void CastDefensiveSpell(int spell)
     {
-        if (!PlayerInput.CreatureDefensiveSpells)
-        {
-            return;
-        }
         if (type == EObjectType.Gazer && spell == SpellLight)
         {
             spell = SpellThickSkin;
+        }
+        if (!PlayerInput.CreatureDefensiveSpells)
+        {
+            // heard, so that the cast is not taken for a missile that never came (ours; the original's is silent)
+            switch (spell)
+            {
+            case SpellLesserHeal:
+                PlaySpellSound(Magic.ESpell.LesserHeal);
+                break;
+            case SpellHeal:
+                PlaySpellSound(Magic.ESpell.Heal);
+                break;
+            case SpellThickSkin:
+                PlaySpellSound(Magic.ESpell.ResistBlows);
+                break;
+            }
+            return;
         }
         switch (spell)
         {
@@ -4405,7 +4513,8 @@ public class Critter : UUObject
             break;
         case SpellThickSkin:
             thickSkinUntil = WorldTime.Now + ThickSkinSeconds;
-            PlaySpellSound(Magic.ESpell.ThickSkin);
+            // Resist Blows', which players know (the user's choice)
+            PlaySpellSound(Magic.ESpell.ResistBlows);
             ParticleSpawner.SpawnParticle(EParticleType.MagicCreateFood, transform.position + Vector3.up);
             break;
         case SpellTremor:
@@ -4414,11 +4523,17 @@ public class Critter : UUObject
         }
     }
 
-    private void PlaySpellSound(Magic.ESpell spell)
+    /// <summary>
+    /// How far a creature's cast is heard: six tiles, the original's reach of a sound (UW.EXE 0x1f82e (play_effect, SOUND.C)). At the
+    /// other sounds' 10 m a cast was silent from the 12 m it can be made from.
+    /// </summary>
+    private const float SpellSoundReach = 6.0f * Tile.xzScale;
+
+    protected void PlaySpellSound(Magic.ESpell spell)
     {
         if (Magic.sMagic.castSpellSound != null && (int)spell < Magic.sMagic.castSpellSound.Length)
         {
-            Utils.PlayClipOccluded(Magic.sMagic.castSpellSound[(int)spell], transform.position);
+            Utils.PlayClipOccluded(Magic.sMagic.castSpellSound[(int)spell], transform.position, SpellSoundReach, AudioRolloffMode.Linear);
         }
     }
 
@@ -6942,6 +7057,10 @@ public class Critter : UUObject
                 {
                     SetState(EState.ProjectileIdle);
                 }
+                else if (!crossingLava && IsViewToTargetClear() && TryMakeRoom())
+                {
+                    break;
+                }
                 else if (TryStandAtDoor())
                 {
                     break;
@@ -6964,6 +7083,11 @@ public class Critter : UUObject
                 }
                 TryCloseDoorIfTrapped();
                 UpdateFlyerCombatHeight();
+                if (makeRoomDue)
+                {
+                    makeRoomDue = false;
+                    TryMakeRoom();
+                }
                 if (TryTakeUpMissile() || TryDefensiveCastInMelee())
                 {
                     break;
@@ -7340,7 +7464,7 @@ public class Critter : UUObject
     private bool TryTakeUpMissile()
     {
         missileCheckTime -= WorldTime.DeltaTime;
-        if (!HasProjectileWeapon || CastsFromRange || backOnTime > 0.0f || missileCheckTime > 0.0f
+        if (!HasProjectileWeapon || CastsFromRange || backOnTime > 0.0f || makingRoom || missileCheckTime > 0.0f
             || (stanceAfterShot && !Slings && !advancingAfterMiss))
         {
             return false;
@@ -7439,7 +7563,7 @@ public class Critter : UUObject
         {
             SetState(EState.ProjectileAttack);
         }
-        else
+        else if (!TryMakeRoom())
         {
             // idle will get us closer
             SetState(EState.Idle);
@@ -7478,7 +7602,7 @@ public class Critter : UUObject
             {
                 SetState(EState.ProjectileIdle);
             }
-            else
+            else if (!TryMakeRoom())
             {
                 // idle will get us closer
                 SetState(EState.Idle);
@@ -7575,8 +7699,17 @@ public class Critter : UUObject
         if (projectileType != 0 && !HasRoomToLaunch(projectileType))
         {
             // Refused where it would be born, against a wall, another creature or too close for its
-            // burst: it has not struck the target, so the creature comes closer as after a miss.
-            MissileMissed(transform.position);
+            // burst, though there was room when the cast began. A spell: the creature makes room for the
+            // next (TryMakeRoom()). A stone: it has not struck the target, so the creature comes closer as
+            // after a miss.
+            if (projectileType == EObjectType.SlingStone)
+            {
+                MissileMissed(transform.position);
+            }
+            else
+            {
+                makeRoomDue = true;
+            }
         }
         else if (projectileType != 0)
         {
