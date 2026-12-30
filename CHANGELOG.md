@@ -2,6 +2,8 @@
 
 ## Next release
 
+- The preview of a save shows the portrait of its character, in the top right corner of the picture, so the saves of different characters are told apart at a glance. A save made before this release shows it once you save over it.
+
 - When the weapon in your hand breaks you fight on with your fists. The hand was left empty, with no fist to raise and no way to strike, until you took up another weapon or loaded a game. And your bare hand has the skin of your portrait: it was the same dark hand for every character.
 
 - A blow shows how much it hurt: the blood or the sparks of a creature, and your own red flash, grunt and shake, now follow the share of the whole health it took. Six points draw a little blood from a great troll and a lot from a goblin, and a scratch no longer looks and sounds like a third of your life. On a door the sparks tell how much of the blow got through. And the flash and the tilt of a blow no longer stay on screen behind the menu or the map.

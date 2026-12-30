@@ -18,6 +18,7 @@ public sealed class SaveListPage
     private readonly Func<GameMenu> menu;
     private readonly GUIStyle text;
     private readonly AudioClip deleteSound;
+    private readonly Texture2D[] portraits;
 
     // Every save on disk, newest first, plus the row that makes a new save when this is the save
     // page. The list is whatever is on disk, so it has no fixed length: the rows scroll, and
@@ -47,6 +48,9 @@ public sealed class SaveListPage
     private const float PreviewFont = 26f;
     // the shape of the screenshots a save writes
     private const float ScreenshotAspect = 570f / 332f;
+    // the portrait on the screenshot: its 34 pixels three times, and how far it is from the corner
+    private const float PortraitSize = 102f;
+    private const float PortraitInset = 14f;
 
     private static readonly Color SelectColor = new Color32(255, 213, 64, 255);
     private static readonly Color UnselectColor = new Color32(187, 123, 1, 255);
@@ -55,11 +59,13 @@ public sealed class SaveListPage
     /// <param name="menu">The menu the page is drawn in, asked for when needed: the host makes it after the page.</param>
     /// <param name="text">The style whose font the rows and the preview are written in.</param>
     /// <param name="deleteSound">Played when a save is deleted, at its own pitch, or null.</param>
-    public SaveListPage(Func<GameMenu> menu, GUIStyle text, AudioClip deleteSound)
+    /// <param name="portraits">The characters' ten portraits, the men's five first.</param>
+    public SaveListPage(Func<GameMenu> menu, GUIStyle text, AudioClip deleteSound, Texture2D[] portraits)
     {
         this.menu = menu;
         this.text = text;
         this.deleteSound = deleteSound;
+        this.portraits = portraits;
     }
 
     /// <summary>True on the save page, which carries the row that makes a new save at the top.</summary>
@@ -304,7 +310,7 @@ public sealed class SaveListPage
 
     /// <summary>
     /// The preview of the selected save, centred in its column: the character above, the screenshot
-    /// framed, and when it was saved below.
+    /// framed, with the character's portrait in its top right corner, and when it was saved below.
     /// </summary>
     private void DrawPreview(Rect detail)
     {
@@ -352,6 +358,15 @@ public sealed class SaveListPage
             GUI.color = previous;
         }
         DrawFrame(new Rect(shot.x - 2f, shot.y - 2f, shot.width + 4f, shot.height + 4f), UnselectColor);
+
+        int portrait = saves[index].portrait - 1;
+        if (portrait >= 0 && portrait < portraits.Length)
+        {
+            Rect head = new Rect(shot.xMax - PortraitInset - PortraitSize, shot.y + PortraitInset, PortraitSize, PortraitSize);
+            Rect drawn = UiScale.R(head);
+            GUI.DrawTexture(drawn, UiScale.PixelArtTexture(portraits[portrait], drawn.width, drawn.height));
+            DrawFrame(new Rect(head.x - 2f, head.y - 2f, head.width + 4f, head.height + 4f), UnselectColor);
+        }
 
         GUI.Label(UiScale.R(left, shot.yMax + gap, shotW, lineH), when, scaled);
     }

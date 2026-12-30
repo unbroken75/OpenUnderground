@@ -76,6 +76,9 @@ public class SaveSlotHeader
     public int playerClass;
     public string inGameTime;
     public int charLevel;
+    // The character's portrait, 1 to 10: the five men, then the five women, as in heads.gr. 0 in a header written
+    // before it was kept here: the preview then shows none, since reading it from the save would mean unpacking it.
+    public int portrait;
     // The same two as SaveGameData's, readable without unpacking the save.
     public string gameVersion;
     public string buildGuid;

@@ -69,7 +69,7 @@ public class SaveLoadGUI : MonoBehaviour, IGameMenuHost
 
     // The list of saves of SAVE and LOAD, one page that is shown as either.
     private SaveListPage page;
-    private SaveListPage Page => page ??= new SaveListPage(() => Menu, text, deleteSound);
+    private SaveListPage Page => page ??= new SaveListPage(() => Menu, text, deleteSound, Conversations.sConversations.newPlayerPortraits);
 
     private string saveName;
 

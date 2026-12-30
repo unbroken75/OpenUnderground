@@ -28,6 +28,7 @@ public class SaveGameManager : MonoBehaviour
         public int playerClass;
         public string inGameTime;
         public int charLevel;
+        public int portrait; // SaveSlotHeader.portrait
     }
     
     private void Awake()
@@ -735,6 +736,7 @@ public class SaveGameManager : MonoBehaviour
             playerClass = playerData?.playerClass ?? 0,
             inGameTime = FormatInGameTime(playerData?.gameTime ?? 0.0),
             charLevel = playerData?.charLevel ?? 1,
+            portrait = playerData != null ? (playerData.female ? 5 : 0) + playerData.portrait + 1 : 0,
             gameVersion = gameVersion,
             buildGuid = buildGuid
         };
@@ -1081,7 +1083,8 @@ public class SaveGameManager : MonoBehaviour
             xp = header.xp,
             playerClass = header.playerClass,
             inGameTime = header.inGameTime,
-            charLevel = header.charLevel > 0 ? header.charLevel : 1
+            charLevel = header.charLevel > 0 ? header.charLevel : 1,
+            portrait = header.portrait
         };
     }
 
