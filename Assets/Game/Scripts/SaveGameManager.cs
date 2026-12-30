@@ -1994,6 +1994,8 @@ public class SaveGameManager : MonoBehaviour
             {
                 fist.Equip();
             }
+            // already out it is not equipped again, but the loaded character may have another skin
+            (fist as Fist)?.SetSkin();
         }
 
         if (data.hasMouseCursorCarriedPortable && !IsEmptyInventoryObjectSaveData(data.mouseCursorCarriedPortableData))

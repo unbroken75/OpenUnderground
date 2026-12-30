@@ -6477,17 +6477,15 @@ public class Inventory : MonoBehaviour
         obj.WorldInitialize(castStart + distance * castDir);
     }
 
+    /// <summary>
+    /// Destroys an object in a slot of the paperdoll. The slot is left to <see cref="RemoveItemFromInventory"/>, which takes
+    /// the object off and gives an emptied weapon hand back to the fist: emptied here first, the hand had no fist to strike with.
+    /// </summary>
     public void DestroyEquippedItem(UUObject obj)
     {
-        obj.Unequip();
-        for (int i = 0; i < invSlotContents.Length; ++i)
+        if (IsInEquipmentSlot(obj))
         {
-            if (invSlotContents[i] == obj)
-            {
-                invSlotContents[i] = null;
-                Utils.DestroyItem(obj);
-                break;
-            }
+            Utils.DestroyItem(obj);
         }
     }
 
