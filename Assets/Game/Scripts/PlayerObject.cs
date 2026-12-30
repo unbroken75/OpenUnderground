@@ -70,8 +70,49 @@ public class PlayerObject : MonoBehaviour
         if (weaponView != null)
         {
             float depth = Mathf.Tan(30f * Mathf.Deg2Rad) / Mathf.Tan(0.5f * mainCamera.fieldOfView * Mathf.Deg2Rad);
-            weaponView.localScale = new Vector3(1f, 1f, depth);
+            float share = WeaponViewShare(WeaponReach * depth);
+            // at once when a creature comes nearer, slowly back: a dying one falls through where the weapon would be
+            weaponViewShare = share < weaponViewShare ? share : Mathf.MoveTowards(weaponViewShare, share, Time.deltaTime);
+            weaponView.localScale = weaponViewShare * new Vector3(1f, 1f, depth);
         }
+    }
+
+    // How far ahead of the eye the longest weapon's point goes, and how far a creature's arms and head come out of its
+    // capsule, in metres.
+    private const float WeaponReach = 1.6f;
+    private const float BodyOutline = 0.5f;
+    // no smaller than this: right against a creature the point may go into it a little (the user, 30 December 2026)
+    private const float SmallestWeaponView = 0.65f;
+    private const float SmallestFistView = 0.5f;
+    private float weaponViewShare = 1f;
+
+    /// <summary>
+    /// How much of its size the held weapon is drawn at, so that it ends before the nearest creature ahead, or goes
+    /// into it only a little. Made smaller about the eye it is as much nearer, so its picture on the screen is the same.
+    /// </summary>
+    private float WeaponViewShare(float reach)
+    {
+        Transform eye = mainCamera.transform;
+        float room = reach;
+        int count = Physics.OverlapSphereNonAlloc(eye.position, reach + BodyOutline, cachedColliders,
+            1 << LayerMask.NameToLayer("Characters"));
+        for (int i = 0; i < count; i++)
+        {
+            CharacterController cc = cachedColliders[i] as CharacterController;
+            if (cc == null || cc == cachedCharacterController)
+            {
+                continue;
+            }
+
+            Vector3 away = cc.transform.TransformPoint(cc.center) - eye.position;
+            away.y = 0.0f;
+            if (Vector3.Dot(away, eye.forward) > 0.0f)
+            {
+                room = Mathf.Min(room, away.magnitude - cc.radius - BodyOutline);
+            }
+        }
+        bool fist = Inventory.sInv != null && Inventory.sInv.fist != null && Inventory.sInv.fist.isActiveAndEnabled;
+        return Mathf.Clamp(room / reach, fist ? SmallestFistView : SmallestWeaponView, 1f);
     }
     
     private readonly Collider[] cachedColliders = new Collider[16];

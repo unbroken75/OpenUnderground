@@ -2,6 +2,8 @@
 
 ## Next release
 
+- After a bash your weapon bounces up and goes back to rest, where it used to stay still at the bottom of the blow. And every blow that hits stops for a moment as it lands, as only the longsword's did.
+
 - An item you throw is no longer lost under the floor: a thin one, a sword or a bolt, could go through it, and now it comes back where it fell. One you had picked up elsewhere went back to the tile you took it from, or to the same tile of the level you were on.
 
 - The preview of a save shows the portrait of its character, in the top right corner of the picture, so the saves of different characters are told apart at a glance. A save made before this release shows it once you save over it.

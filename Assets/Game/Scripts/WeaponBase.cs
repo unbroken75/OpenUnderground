@@ -41,7 +41,7 @@ public class WeaponBase : UUObject
         0.5f,
     };
 
-    public float attackTime = 0.1f; // 0 on the bows and the crossbow, 0.05 on the longsword
+    public float attackTime = 0.1f; // the launchers', 0 on the bows and the crossbow: a stroke lands halfway through its swing
     public float hitPause = 0.15f;
 
     public AudioClip swingSound;
@@ -105,6 +105,10 @@ public class WeaponBase : UUObject
     /// <summary>Whether this weapon strikes with strokes: the melee ones and the fist, not the launchers.</summary>
     private bool HasStrokes => (int)type <= (int)EObjectType.Fist;
 
+    // A blow that hits stops for this long halfway through its swing, with every weapon and the fist, whether or not the
+    // armour takes all of it: only the longsword did, for hitPause (the user, 30 December 2026).
+    private const float StrokeHitPause = 0.1f;
+
     /// <summary>How many parts above the one aimed at a stroke lands: the bash one higher, the thrust one lower.</summary>
     private static int StrokeSteps(EStroke stroke) => stroke switch
     {
@@ -140,6 +144,8 @@ public class WeaponBase : UUObject
     private const float DaggerPointShowing = 0.05f;
     private const float ShortswordPointShowing = 0.1f;
     private const float LongerPointAhead = 0.1f;
+    // an axe goes this many metres further: its head hid under the bottom of the view (the user, 30 December 2026)
+    private const float AxePointAhead = 0.08f;
     private static readonly Vector3 LongerThrustLower = new(0.0f, -0.1f, 0.0f);
     // the shortsword's length, pommel to point (004_lp.fbx)
     private const float ShortswordLength = 0.604f;
@@ -159,8 +165,18 @@ public class WeaponBase : UUObject
     // and a little forward, out of sight; then down onto the target as the maces strike.
     private static readonly Vector3 BashPommel = new(0.3f, 0.12f, 0.45f);
     private static readonly Vector3 BashRaised = new(-80.0f, 0.0f, 0.0f);
-    private static readonly Vector3 BashSwingPosition = new(0.1f, -0.5f, 0.7f);
+    private static readonly Vector3 BashSwingPosition = new(0.1f, -0.5f, 0.595f); // 0.7 ahead less 15%
     private static readonly Vector3 BashSwingRotation = new(20.0f, 0.0f, 0.0f);
+    // from its lowest point the weapon turns up round its hilt, which stays still, the point rising by this share of
+    // the weapon's length: 70 cm for the mace and the light mace, 50 for the dagger; and then goes back to rest more
+    // slowly, the last of it in Hold (the user, 30 December 2026)
+    private const float BashBounceShare = 0.77f;
+    private const float DaggerBounceShare = 0.625f;
+    private const float BashBounceSeconds = 0.35f;
+    private const float BashReturnSeconds = 0.4f;
+    private bool returnsFromBash;
+    private Vector3 bounceTop;
+    private Vector3 bounceTopTurn;
 
     // A blade turned a quarter round its own length, so that it strikes with the edge: anticlockwise as the player
     // sees it (a positive roll) for the bash of a sword or an axe; clockwise for the slash of the dagger and the
@@ -285,7 +301,8 @@ public class WeaponBase : UUObject
                 {
                     EObjectType.Dagger => DrawnPoint(along, DaggerPointShowing * length),
                     EObjectType.Shortsword => DrawnPoint(along, ShortswordPointShowing * length),
-                    _ => DrawnPoint(along, ShortswordPointShowing * ShortswordLength) + LongerPointAhead * length * along,
+                    _ => DrawnPoint(along, ShortswordPointShowing * ShortswordLength)
+                         + (LongerPointAhead * length + (skill == ESkill.Axe ? AxePointAhead : 0.0f)) * along,
                 };
                 pose = point - Quaternion.Euler(turn) * new Vector3(0.0f, 0.0f, PointZ()) + lower;
             }
@@ -300,7 +317,8 @@ public class WeaponBase : UUObject
             }
             break;
         case EStroke.Bash:
-            float edge = roll + (modelledToThrust ? 0.0f : EdgeTurn);
+            // a mace has no edge to turn (the user, 30 December 2026)
+            float edge = roll + (modelledToThrust || OwnStroke == EStroke.Bash ? 0.0f : EdgeTurn);
             if (k == 0)
             {
                 turn = BashRaised + new Vector3(0.0f, 0.0f, edge);
@@ -308,8 +326,14 @@ public class WeaponBase : UUObject
             }
             else
             {
+                // the weapon turned level round its point, the hilt toward where the hand raised it, by half the angle
+                // that would bring it there (the user, 30 December 2026)
                 turn = BashSwingRotation + new Vector3(0.0f, 0.0f, edge);
-                pose = BashSwingPosition;
+                Vector3 point = BashSwingPosition + Quaternion.Euler(turn) * new Vector3(0.0f, 0.0f, PointZ());
+                float length = Mathf.Max(PointZ() - PommelZ(), 0.01f);
+                float aside = (BashPommel.x - point.x) / (length * Mathf.Cos(turn.x * Mathf.Deg2Rad));
+                turn.y = -0.5f * Mathf.Asin(Mathf.Min(aside, 1.0f)) * Mathf.Rad2Deg;
+                pose = point - Quaternion.Euler(turn) * new Vector3(0.0f, 0.0f, PointZ());
             }
             break;
         }
@@ -470,6 +494,7 @@ public class WeaponBase : UUObject
         {
         case EState.Reset:
             blowStroke = null;
+            returnsFromBash = false;
             break;
         case EState.Prepare:
             prepareTime = 0.0f;
@@ -492,6 +517,7 @@ public class WeaponBase : UUObject
             break;
         case EState.PostSwing:
             postSwingTime = 0.0f;
+            returnsFromBash = HasStrokes && type != EObjectType.Fist && Stroke == EStroke.Bash;
             break;
         }
     }
@@ -837,9 +863,9 @@ public class WeaponBase : UUObject
             {
                 swingTime += Time.deltaTime;
             }
-            if (!hasAttacked && swingTime > attackTime)
+            if (!hasAttacked && swingTime > (HasStrokes ? 0.5f * times[3] : attackTime))
             {
-                attackHit = Attack() ? hitPause : 0.0f;
+                attackHit = Attack() ? (HasStrokes ? StrokeHitPause : hitPause) : 0.0f;
                 hasAttacked = true;
             }
             // this needs to go before updating swingTime so that the swing follows the correct curve
@@ -958,6 +984,13 @@ public class WeaponBase : UUObject
         return (position - positions[0]).sqrMagnitude < posEpsilon * posEpsilon;
     }
 
+    /// <summary>How far the return to rest after a bash's bounce has gone, 0 to 1, through the after-swing and Hold.</summary>
+    private float BashReturn()
+    {
+        float sinceLowest = postSwingTime + (state == EState.Hold ? resetTime : 0.0f);
+        return Mathf.Clamp01((sinceLowest - BashBounceSeconds) / BashReturnSeconds);
+    }
+
     private void SetPosition(bool hold)
     {
         if (hold)
@@ -981,6 +1014,25 @@ public class WeaponBase : UUObject
                 float t = Mathf.Min((postSwingTime - OneTwoPause) / times[3], 1.0f);
                 position = Vector3.Lerp(fromPose, toPose, t * t);
                 rotation = Vector3.Lerp(fromTurn, toTurn, t * t);
+            }
+            else if (returnsFromBash && state == EState.PostSwing && postSwingTime < BashBounceSeconds)
+            {
+                // fast at first, the pommel where it is
+                Vector3 pommel = new(0.0f, 0.0f, PommelZ());
+                float bounce = type == EObjectType.Dagger ? DaggerBounceShare : BashBounceShare;
+                float up = Mathf.Asin(Mathf.Sin(turn.x * Mathf.Deg2Rad) - bounce) * Mathf.Rad2Deg;
+                bounceTopTurn = new Vector3(up, turn.y, turn.z);
+                bounceTop = pose + Quaternion.Euler(turn) * pommel - Quaternion.Euler(bounceTopTurn) * pommel;
+                float t = postSwingTime / BashBounceSeconds;
+                rotation = Vector3.Lerp(turn, bounceTopTurn, t * (2.0f - t));
+                position = pose + Quaternion.Euler(turn) * pommel - Quaternion.Euler(rotation) * pommel;
+            }
+            else if (returnsFromBash && state is (EState.PostSwing or EState.Hold) && BashReturn() < 1.0f)
+            {
+                GetPose((int)EState.Hold, out Vector3 restPose, out Vector3 restTurn);
+                float t = Mathf.SmoothStep(0.0f, 1.0f, BashReturn());
+                position = Vector3.Lerp(bounceTop, restPose, t);
+                rotation = Vector3.Lerp(bounceTopTurn, restTurn, t);
             }
             else
             {
