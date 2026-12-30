@@ -186,10 +186,9 @@ public static class Sleeping
         }
         else
         {
-            // A full sleep. The original also puts every creature of the level back here, as at a
-            // level exit (fix 126, not yet in the remake), deletes the creatures the repopulation
-            // made and fires every respawn trap at any distance; here the repopulation makes up the
-            // hours instead (Repopulation).
+            // A full sleep. The original also deletes the creatures the repopulation made and fires
+            // every respawn trap at any distance; here the repopulation makes up the hours instead
+            // (Repopulation).
             int moreHours = Random.Range(7, 11) - hours;
             if (PlayerData.sData.hp < 10)
             {
@@ -200,6 +199,8 @@ public static class Sleeping
             Repopulation.Update();
             // and no creature of the level is his ally after it (UW.EXE 0x70c05, up_crit, CRITTIME.C)
             Critter.EndAlliances(LevelLoader.sLevelLoader.loadedLevel);
+            // and every one of them is back home, half healed, and has forgotten him
+            Critter.PutAllBack();
 
             bool fed = PlayerData.sData.hunger < 191 && way == OnBedroll;
             int full = fed ? 1 : 0;

@@ -2,6 +2,8 @@
 
 ## Next release
 
+- A strong enemy can no longer be worn down over many trips. When you leave a level for more than a minute, or sleep a full night, its creatures get back half of the health they lack, go home and forget you, as in the original. Run back within the minute and the one that was chasing you is still there, as wounded as you left it.
+
 - After a bash your weapon bounces up and goes back to rest, where it used to stay still at the bottom of the blow. And every blow that hits stops for a moment as it lands, as only the longsword's did.
 
 - An item you throw is no longer lost under the floor: a thin one, a sword or a bolt, could go through it, and now it comes back where it fell. One you had picked up elsewhere went back to the tile you took it from, or to the same tile of the level you were on.

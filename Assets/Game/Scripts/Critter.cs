@@ -4656,7 +4656,7 @@ public class Critter : UUObject
     /// The original's seen bit, bit 0 of byte@0x19: the creature knows the player is there. A sensed
     /// or seen answer sets it and a lost one clears it (UW.EXE 0x1a99b); while it is on, an idle hostile
     /// creature attacks at its next tick without a roll (0x19360). The original clears it when the player
-    /// leaves the level (0x70c05); here it is kept (PlayerLeftLevel()).
+    /// leaves the level (0x70c05); here it is kept for a minute (PlayerLeftLevel()).
     /// </summary>
     private bool awareOfPlayer;
 
@@ -4678,7 +4678,7 @@ public class Critter : UUObject
     /// <summary>
     /// The creature has fled from the player and runs again whenever it notices him (FleesOnNotice()).
     /// Ours: the original's flight never ends (UW.EXE 0x1a0aa). Nothing clears it but a blow it answers
-    /// by fighting (Retaliate()); the healing of fix 126, when it comes, should clear it too.
+    /// by fighting (Retaliate()), or being put back (PutBack()).
     /// </summary>
     private bool afraid;
 
@@ -4789,8 +4789,8 @@ public class Critter : UUObject
     /// (UW.EXE 0x70c05), so a creature on his heels at the stairs was caught unawares when he came
     /// straight back. Here it keeps the seen and alerted bits, so it knows him when he returns within
     /// <see cref="memorySeconds"/> of game time, and drops the rest, the chase with no leash among them:
-    /// the user's choice, 11 October 2026. A cornered creature is no longer one (0x70c9f), and an afraid
-    /// one stays afraid, as the original's flight outlives the level (0x70c05 leaves the goal alone).
+    /// the user's choice, 11 October 2026. A cornered creature is no longer one (0x70c9f). After that time
+    /// it is put back (PutBack()).
     /// </summary>
     public void PlayerLeftLevel()
     {
@@ -4813,8 +4813,8 @@ public class Critter : UUObject
     private bool playerAway;
     private double playerLeftAt;
 
-    // On the first frame back on its level: forgets the player if he was away too long (PlayerLeftLevel()).
-    private void ForgetIfPlayerLongGone()
+    // On the first frame back on its level: put back if the player was away too long (PlayerLeftLevel()).
+    private void PutBackIfPlayerLongGone()
     {
         if (!playerAway)
         {
@@ -4824,7 +4824,95 @@ public class Critter : UUObject
         playerAway = false;
         if (PlayerData.sData.gameTime - playerLeftAt > memorySeconds)
         {
-            ForgetPlayer();
+            PutBack();
+        }
+    }
+
+    /// <summary>
+    /// Puts back every creature of the level the player is on, as the original does at the end of a full sleep
+    /// (UW.EXE 0x71026, update_all_critters_whilst_player_snoozes, CRITTIME.C, called by player_sleep, SKILLS.C).
+    /// </summary>
+    public static void PutAllBack()
+    {
+        foreach (LevelObject obj in LevelLoader.worldObj)
+        {
+            if (obj is Critter critter && critter.gameObject.activeInHierarchy)
+            {
+                critter.PutBack();
+            }
+        }
+    }
+
+    /// <summary>
+    /// The player has been away or has slept: the creature forgets him, gets back half of the hit points it lacks
+    /// and stands on its home tile again, if there is room for it there (UW.EXE 0x70c05, up_crit, CRITTIME.C).
+    /// </summary>
+    /// <remarks>
+    /// The user's choices, 30 December 2026. It heals towards its own full hit points, where the original heals it
+    /// towards its type's average: that makes half the creatures stronger the first time the player leaves, never
+    /// touched, and never heals the strongest in full. Half is rounded up, or the last point would never come back.
+    /// An afraid creature is afraid no more (13 October 2026), where the original's goes on fleeing. And the
+    /// original's shift of each race's attitude towards its friendly or hostile members is left out: creatures the
+    /// player never met would turn friendly or hostile with nothing to tell him why.
+    /// </remarks>
+    private void PutBack()
+    {
+        if (!IsAlive)
+        {
+            return;
+        }
+
+        ForgetPlayer();
+        afraid = false;
+        cornered = false;
+        returningHome = false;
+
+        // The half that breaking his orb took from Tyball does not come back (UW.EXE 0x36fca sets the bit that
+        // up_crit reads, USEITEMS.C).
+        if (hp < originalHp && (type != EObjectType.Tyball || Magic.OrbOfLevel7Whole()))
+        {
+            hp = (hp + originalHp + 1) / 2;
+        }
+
+        GoBackToHomeTile();
+
+        // One that has not been near the player yet still has its loot to make (EState.Initialize).
+        if (state != EState.Initialize)
+        {
+            SetState(EState.Enable);
+        }
+    }
+
+    // Stands the creature on its home tile at once, unless it is there, its body does not fit or the player is there.
+    private void GoBackToHomeTile()
+    {
+        Vector2Int homeTile = new(xhome, yhome);
+        Tile home = LevelLoader.GetTile(xhome, yhome);
+        CharacterController cc = cachedCharacterController;
+        if (home == null || home.type == 0 || cc == null || TileOf(transform.position) == homeTile
+            || TileOf(PlayerObject.Player.transform.position) == homeTile)
+        {
+            return;
+        }
+
+        Vector3 pos = home.GetCenter();
+        pos.y = home.GetStandingFloorY(pos.x, pos.z) - cc.center.y + 0.5f * cc.height;
+        // Its own body may stand on the edge of the tile: out of the test.
+        cc.enabled = false;
+        if (!FitsAt(pos))
+        {
+            cc.enabled = true;
+            return;
+        }
+
+        transform.position = pos;
+        // A post is kept facing the way it was placed; any other creature faces a random way.
+        transform.rotation = Quaternion.Euler(0.0f, 45.0f * (HoldsPost() ? angle : Random.Range(0, 8)), 0.0f);
+        cc.enabled = true;
+        if (movementType == EMovementType.Flying)
+        {
+            transform.position += 2.0f * Vector3.up;
+            FitFlightHeight();
         }
     }
 
@@ -6172,7 +6260,7 @@ public class Critter : UUObject
             return;
         }
         CountTravelSinceShot();
-        ForgetIfPlayerLongGone();
+        PutBackIfPlayerLongGone();
         if (awareOfPlayer)
         {
             lastPerceivedTime = WorldTime.Now;
