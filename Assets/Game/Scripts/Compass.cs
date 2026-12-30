@@ -78,6 +78,46 @@ namespace Game.Scripts
             }
         }
 
+        // Level 9: the heading shown, in sixteenths of a turn, or -1 on the other levels.
+        private int voidHeading = -1;
+        private float timeToNextVoidStep;
+
+        private static int PlayerHeading()
+        {
+            return (int)(PlayerObject.Player.mainCamera.transform.eulerAngles.y * 16.0f / 360.0f + 0.5f);
+        }
+
+        /// <summary>
+        /// On level 9 the compass does not follow the player: it stays as it was on the way in, and turns to
+        /// the random headings the void sends it to (PlayerObject.VoidCompassGoal), the short way round, a
+        /// sixteenth of a turn every quarter of a second (UW.EXE 0x26494 (display_scr, INTERACT.C),
+        /// UW.EXE 0x32c20 (adjust_compass, PANELS.C)).
+        /// </summary>
+        private void Update()
+        {
+            if (LevelLoader.sLevelLoader == null || LevelLoader.sLevelLoader.loadedLevel != 9)
+            {
+                voidHeading = -1;
+                return;
+            }
+
+            if (voidHeading < 0)
+            {
+                voidHeading = PlayerHeading() & 15;
+            }
+
+            timeToNextVoidStep -= Time.deltaTime;
+            int goal = PlayerObject.Player.VoidCompassGoal;
+            if (timeToNextVoidStep <= 0.0f)
+            {
+                timeToNextVoidStep = 0.25f;
+                if (goal >= 0 && goal != voidHeading)
+                {
+                    voidHeading = (voidHeading + (((goal - voidHeading) & 15) <= 8 ? 1 : 15)) & 15;
+                }
+            }
+        }
+
         private void OnGUI()
         {
             if ((PlayerObject.Player.controlsDisabled & EControlMask.Cutscene) != 0)
@@ -94,7 +134,7 @@ namespace Game.Scripts
 
             ScrubUpTextures();
         
-            int angle = (int)(PlayerObject.Player.mainCamera.transform.eulerAngles.y * 16.0f / 360.0f + 0.5f);
+            int angle = voidHeading >= 0 ? voidHeading : PlayerHeading();
 
             int partial = angle & 3;
             int north = angle & 15;

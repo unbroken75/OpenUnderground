@@ -1729,14 +1729,19 @@ public class PlayerObject : MonoBehaviour
             Damage(Skills.ESkillTestResult.Success, RollLavaBurn(PlayerData.sData.vitality), EDamageType.Lava, Resistance.Fire);
         }
 
-        // damage if off the main path
+        // damage if off the main path. The original has none; kept, but it never takes the last hit point, the
+        // user's choice, 31 December 2026, as the void's own drain (UpdateVoidDrain()) never does.
         if (LevelLoader.sLevelLoader.loadedLevel == 9 && t.floorTexture == 9)
         {
             timeToNextVoidDamage -= Time.deltaTime;
             if (timeToNextVoidDamage <= 0.0f)
             {
                 timeToNextVoidDamage += Random.Range(0.2f, 0.4f);
-                Damage(Skills.ESkillTestResult.CriticalSuccess, Random.Range(1, 3), EDamageType.Damage);
+                if (PlayerData.sData.hp > 1)
+                {
+                    int damage = Mathf.Min(Random.Range(1, 3), PlayerData.sData.hp - 1);
+                    Damage(Skills.ESkillTestResult.CriticalSuccess, damage, EDamageType.Damage);
+                }
             }
         }
 
@@ -2307,6 +2312,7 @@ public class PlayerObject : MonoBehaviour
             PlayerData.sData.playTime += Time.deltaTime;
             Repopulation.Update();
             Critter.UpdateAllyFade();
+            UpdateVoidDrain();
         }
 
         if (cachedCharacterController != null)
@@ -3265,6 +3271,77 @@ public class PlayerObject : MonoBehaviour
     {
         float strength = HurtStrength(damage);
         GetComponentInChildren<ScreenShake>().Shake(Mathf.Lerp(0.4f, 1.0f, strength), Mathf.Lerp(0.5f, 1.0f, strength));
+    }
+
+    /// <summary>
+    /// How often the void of level 9 drains the player, on average. The original draws one frame in 32
+    /// (UW.EXE 0x26494 (display_scr, INTERACT.C)); this is its pace at 20 frames a second, the user's choice,
+    /// 30 December 2026, since at today's frame rates it would drain several times as fast.
+    /// </summary>
+    private const float VoidDrainSeconds = 1.6f;
+
+    /// <summary>Where the void last sent the compass, in sixteenths of a turn, or -1 before it has (<see cref="Compass"/>).</summary>
+    public int VoidCompassGoal { get; private set; } = -1;
+
+    /// <summary>
+    /// The drain of level 9, the more the healthier the player is, straight off the hit points and never the
+    /// last one; each time the view flashes red and nearly always sways, and the compass turns to a random
+    /// heading, points lost or not (UW.EXE 0x1c720 (EtherealVoidSpecialEffects_seg008_150, PHYSICS.C)). The
+    /// rumble with the points lost is the remake's.
+    /// </summary>
+    private void UpdateVoidDrain()
+    {
+        if (LevelLoader.sLevelLoader.loadedLevel != 9 || PlayerData.sData.enteredGreenMoongate
+            || Random.value >= Time.deltaTime / VoidDrainSeconds)
+        {
+            return;
+        }
+
+        int lost = Cheats.sCheats.invincible ? 0 : RollVoidDrain(PlayerData.sData.hp);
+        PlayerData.sData.hp -= lost;
+
+        DamageFlash flash = mainCamera.GetComponentInChildren<DamageFlash>();
+        if (flash != null)
+        {
+            flash.Flash(HurtFlash(lost), EDamageType.Damage);
+        }
+
+        if (lost > 0)
+        {
+            Rumble(0.1f, 0.2f, 0.3f);
+        }
+
+        if (Random.Range(0, 12) != 0)
+        {
+            // The original's shake lasts 15 to 44 frames and fades, the longer the harder (UW.EXE 0x314fd
+            // (parse_effect, PLAYMOVE.C)): here as long at 20 frames a second, at its mean roll, 2.5 to 4.5
+            // degrees, out of ScreenShake's 5 degrees and half a second.
+            int frames = Random.Range(15, 45);
+            GetComponentInChildren<ScreenShake>().Shake((1.0f + frames / 20.0f) * 0.28f, frames / 10.0f);
+        }
+
+        VoidCompassGoal = Random.Range(0, 16);
+    }
+
+    /// <summary>The points one drain of the void takes from a player with these hit points.</summary>
+    private static int RollVoidDrain(int hp)
+    {
+        if (hp > 100)
+        {
+            return Random.Range(0, 6);
+        }
+
+        if (hp > 50)
+        {
+            return Random.Range(0, 4);
+        }
+
+        if (hp > 20 && Random.Range(0, 4) == 0)
+        {
+            return Random.Range(0, 3);
+        }
+
+        return hp > 1 && Random.Range(0, 8) == 0 ? 1 : 0;
     }
 
     /// <summary>

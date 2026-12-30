@@ -7,8 +7,6 @@ namespace Game.Scripts.CritterVariants
         [Tooltip("Magic Containment effect hierarchy to enable on level 8")]
         public GameObject magicContainmentHierarchy;
 
-        private float timeOfNextSlasherHit;
-
         public override void Initialize(ushort[] objData, byte[] critterData)
         {
             base.Initialize(objData, critterData);
@@ -96,14 +94,6 @@ namespace Game.Scripts.CritterVariants
                 if (LevelLoader.sLevelLoader.loadedLevel == 9 && !PlayerData.sData.enteredGreenMoongate)
                 {
                     Music.InCombat(this);
-            
-                    // do 1 damage to the player every so often - until drained
-                    if (WorldTime.Now - timeOfNextSlasherHit > 0.0f)
-                    {
-                        timeOfNextSlasherHit = WorldTime.Now + Random.Range(1.0f, 4.0f);
-                        int damageToApply = PlayerData.sData.hp > 5 ? 1 : 0;
-                        PlayerObject.Player.Damage(Skills.ESkillTestResult.CriticalSuccess, damageToApply, EDamageType.Damage);
-                    }
                 }
             }
         }

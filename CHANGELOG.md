@@ -2,6 +2,8 @@
 
 ## Next release
 
+- The Void drains you by how healthy you are, as in the original: fast while you are strong, hardly at all when you are weak, and never to death. Each time the view flashes and sways, and the compass there wanders by itself. Leaving the path still hurts far more, but no longer kills.
+
 - The rocks that fall behind you on level 2 make a heap that closes the way back, as in the original: it could be walked round, and jumped over. Boulders are much heavier, too heavy to push, and a large one stays where it lay after a load.
 
 - A creature's spell is heard from as far as it is cast, a healing one too when nothing comes of it, as in the original. And a creature with no room for a spell no longer goes through its motions for nothing: it casts another, or backs away to make room, or fights hand to hand, and Tyball, with you next to him, throws his knife.
