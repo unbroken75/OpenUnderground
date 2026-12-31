@@ -1453,11 +1453,15 @@ public class Critter : UUObject
     /// The clip for moving at <paramref name="speed"/>: the Walk up to WalkToRunRate times its own speed, the Run
     /// beyond. A goblin wanders (2.2 m/s) on its Walk at 1.7 and chases (4.4) on its Run at 1.15. The user's rule
     /// of 9 December 2026: the run slowed down looked wrong on the goblin, the walk sped up does not. The ghoul's
-    /// walk is held down instead (maxWalkClipRate).
+    /// walk is held down instead (maxWalkClipRate). The runs of the skeleton and of the green lizardman
+    /// (2.8), just under the limit, looked like a hurried walk: they take their Run, at two thirds of its rate (the
+    /// user's choice of 31 December 2026). The golems, slower still, keep the walk.
     /// </summary>
     private string GaitClip(float speed)
     {
-        return speed > WalkToRunRate * walkClipSpeed * clipGrowth ? "Run" : "Walk";
+        return speed > WalkToRunRate * walkClipSpeed * clipGrowth
+            || (type is EObjectType.Skeleton or EObjectType.GreenLizardman && speed >= RunSpeed)
+            ? "Run" : "Walk";
     }
 
     // The fastest the Walk clip is played before the Run takes over (GaitClip()).

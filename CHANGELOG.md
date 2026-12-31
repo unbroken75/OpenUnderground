@@ -2,6 +2,8 @@
 
 ## Next release
 
+- A skeleton or a green lizardman that chases you runs: they came at the same speed, but on a hurried walk.
+
 - A ledge no longer saves you from what is chasing you. A hostile creature jumps down after you, as in the original: a healthy goblin from as high as a house, a badly wounded one from much less. And many of them, goblins, rats, spiders and trolls too, leap over a pit or a strip of water one tile wide, or up a ledge two steps high, where the original's stop at one.
 
 - The Void drains you by how healthy you are, as in the original: fast while you are strong, hardly at all when you are weak, and never to death. Each time the view flashes and sways, and the compass there wanders by itself. Leaving the path still hurts far more, but no longer kills.
