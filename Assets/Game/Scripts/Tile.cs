@@ -24,6 +24,7 @@ public class Tile
    // for path finding, so transient
    public float g; // known cost to tile
    public float h; // heuristic to goal
+   public int danger; // drops and leaps on the way, see Critter.AddDropsAndLeaps()
    public ulong closedTag;
    public ulong openTag;
    public Tile parent;

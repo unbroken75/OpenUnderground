@@ -2322,7 +2322,7 @@ public class Critter : UUObject
         if (playerTile != doorPlayerTile || WorldTime.Now >= doorTryAt)
         {
             doorPlayerTile = playerTile;
-            GetPath(out path, transform.position, GetTargetFootPos(), mayCrossLava: WorldTime.Now >= lavaCrossingBarredUntil, mayForceDoors: true);
+            GetPath(out path, transform.position, GetTargetFootPos(), mayCrossLava: WorldTime.Now >= lavaCrossingBarredUntil, mayForceDoors: true, mayLeaveFloor: true);
             if (GetDoorInTheWay() != doorToForce)
             {
                 SetState(EState.Idle);
@@ -6625,8 +6625,18 @@ public class Critter : UUObject
             }
         }
 
+        StartFallPastEdge();
+        if (inAir && !Magic.sMagic.IsSpellActive(Magic.ESpell.FreezeTime))
+        {
+            // its state goes on once it has landed
+            if (cachedAnimator != null)
+            {
+                cachedAnimator.speed = paralyzed && state != EState.Die ? 0.0f : WorldTime.CreatureScale;
+            }
+            UpdateAir();
+        }
         // a paralysed creature that dies falls at once, as a frozen one does (fix 498)
-        if (paralyzed && state is not (EState.Die or EState.Dead or EState.Cleanup))
+        else if (paralyzed && state is not (EState.Die or EState.Dead or EState.Cleanup))
         {
             if (cachedAnimator != null)
             {
@@ -6744,7 +6754,7 @@ public class Critter : UUObject
                         }
                     }
 
-                    bool reaches = GetPath(out path, transform.position, GetTargetFootPos(), mayCrossLava: WorldTime.Now >= lavaCrossingBarredUntil, mayForceDoors: MayForceDoors);
+                    bool reaches = GetPath(out path, transform.position, GetTargetFootPos(), mayCrossLava: WorldTime.Now >= lavaCrossingBarredUntil, mayForceDoors: MayForceDoors, mayLeaveFloor: true);
                     // A way to his tile is no way to him when he stands high above its end: a player at
                     // the edge of a ledge, his centre over the tile at its foot (mod 2140).
                     if (reaches && attackTarget == null && !CouldStrikePlayerFrom(path.Count > 0 ? path[^1] : transform.position))
@@ -7037,6 +7047,10 @@ public class Critter : UUObject
 
                 // One crossing lava does not stop in it to fight: its path ends out of the lava.
                 bool crossingLava = AvoidsLava() && StandsInLava();
+                if (TryLeaveFloor())
+                {
+                    break;
+                }
                 if (MoveAlongPath(ChaseSpeed, 0.3f))
                 {
                     // idle will repath
@@ -7044,7 +7058,7 @@ public class Critter : UUObject
                 }
                 // see if we're close enough to the target to attack
                 // A creature with a missile stops at its melee band, within which it does not shoot.
-                else if (!crossingLava && IsWithinMelee(Mathf.Min(meleeAttackRange, MeleeBand)) && IsBlowLineClear())
+                else if (!crossingLava && IsWithinMelee(Mathf.Min(meleeAttackRange, MeleeBand)) && IsBlowLineClear() && !LeapsUpOn(path))
                 {
                     Music.InCombat(this);
                     SetState(EState.CombatIdle);
@@ -7593,6 +7607,13 @@ public class Critter : UUObject
             // creatures that hear the player through both, one behind a door swung at it.
             if (IsWithinMelee(MeleeBand) && IsBlowLineClear())
             {
+                if (MustLeapUp())
+                {
+                    // idle finds the way up
+                    SetState(EState.Idle);
+                    return;
+                }
+
                 // From anywhere but the stance - the end of a stance turn, the end of the wait before a
                 // shot - a creature that has to go nearer first goes through the stance, which takes it
                 // there on its feet (MustCloseIn()); the stance itself asks before it calls this.
@@ -7910,6 +7931,7 @@ public class Critter : UUObject
 
         openSet.Add(cur);
         cur.g = 0.0f;
+        cur.danger = 0;
         cur.h = cur.HeuristicTo(target);
         cur.openTag = sTag;
         cur.parent = null;
@@ -7944,10 +7966,12 @@ public class Critter : UUObject
                 openSet.Remove(cur);
                 cur.closedTag = sTag;
                 List<Tile> neighbs = GetValidNeighbours(cur, home, pathRange, null);
+                AddDropsAndLeaps(cur, home, neighbs);
                 foreach (Tile t in neighbs)
                 {
                     if (t.closedTag != sTag && t != lavaTarget)
                     {
+                        int danger = cur.danger + (dangerOfStep.TryGetValue(t, out int cost) ? cost : 0);
                         float newG = cur.g + cur.HeuristicTo(t);
                         if (doorsForcible && GetDoorCrossed(cur, t, source, target) is Door closed && !OpensDoor(closed))
                         {
@@ -7964,6 +7988,7 @@ public class Critter : UUObject
                             // (fix 500: the mark was in the other branch, never taken, and the last way
                             // in won).
                             t.g = newG;
+                            t.danger = danger;
                             t.h = t.HeuristicTo(target);
                             t.openTag = sTag;
                             t.parent = cur;
@@ -7972,6 +7997,7 @@ public class Critter : UUObject
                         else if (newG < t.g)
                         {
                             t.g = newG;
+                            t.danger = danger;
                             t.parent = cur;
                         }
                     }
@@ -8003,7 +8029,8 @@ public class Critter : UUObject
     }
 
     /// <returns>Whether the path reaches the end's tile; when it does not, it leads to the nearest tile.</returns>
-    private bool GetPath(out List<Vector3> vecPath, Vector3 start, Vector3 end, bool mayCrossLava = true, bool mayForceDoors = false)
+    private bool GetPath(out List<Vector3> vecPath, Vector3 start, Vector3 end, bool mayCrossLava = true, bool mayForceDoors = false,
+        bool mayLeaveFloor = false)
     {
         Tile source = LevelLoader.GetTile(Tile.GetTileX(start.x), Tile.GetTileY(start.z));
         Tile target = LevelLoader.GetTile(Tile.GetTileX(end.x), Tile.GetTileY(end.z));
@@ -8031,9 +8058,17 @@ public class Critter : UUObject
         doorsForcible = mayForceDoors;
         forcedPathStart = start;
         forcedPathEnd = end;
+        pathBudget = mayLeaveFloor ? GetPathBudget() : 0;
         if (type != EObjectType.Tyball)
         {
             found = GetTilePath(out tiles, source, target, mayCrossLava);
+            if (!found && pathBudget > 0)
+            {
+                // A short way that spends the budget can hide a longer one that does not; and a way that does
+                // not arrive is no reason to jump off a ledge.
+                pathBudget = 0;
+                found = GetTilePath(out tiles, source, target, mayCrossLava);
+            }
         }
         else
         {
@@ -8067,6 +8102,7 @@ public class Critter : UUObject
             }
         }
         doorsForcible = false;
+        pathBudget = 0;
 
         for (int i = 1; i < tiles.Count; ++i)
         {
@@ -8593,15 +8629,18 @@ public class Critter : UUObject
         float margin = Mathf.Min(cachedCharacterController.radius + 0.3f, 0.45f * Tile.xzScale);
         float px = Mathf.Clamp(from.x, t.x * Tile.xzScale + margin, (t.x + 1) * Tile.xzScale - margin);
         float pz = Mathf.Clamp(from.z, t.y * Tile.xzScale + margin, (t.y + 1) * Tile.xzScale - margin);
-        return new Vector3(px, t.GetFloorY(px, pz), pz);
+        return new Vector3(px, t.GetStandingFloorY(px, pz), pz);
     }
 
-    /// <summary>Whether another creature, or the player, stands where this one would stand at <paramref name="point"/>.</summary>
-    private bool IsTakenByAnother(Vector3 point)
+    /// <summary>
+    /// Whether another creature, or the player, stands where this one would stand at <paramref name="point"/>, or
+    /// nearer it than <paramref name="room"/>.
+    /// </summary>
+    private bool IsTakenByAnother(Vector3 point, float room = 0.0f)
     {
         float radius = cachedCharacterController.radius;
-        int count = Physics.OverlapSphereNonAlloc(point + (radius + 0.1f) * Vector3.up, radius, sphereOverlapCache,
-            1 << LayerMask.NameToLayer("Characters"));
+        int count = Physics.OverlapSphereNonAlloc(point + (radius + 0.1f) * Vector3.up, radius + room, sphereOverlapCache,
+            (1 << LayerMask.NameToLayer("Characters")) | (1 << LayerMask.NameToLayer("Player")));
         for (int i = 0; i < count; ++i)
         {
             if (sphereOverlapCache[i] is CharacterController cc && cc != cachedCharacterController && cc.enabled)
@@ -8649,6 +8688,36 @@ public class Critter : UUObject
     /// </summary>
     private bool CanStepBetweenTiles(Tile from, Tile to, Tile.EDirection dir)
     {
+        if (!GetEdgeSteps(from, to, dir, out int cornerDiff1, out int cornerDiff2))
+        {
+            return false;
+        }
+
+        // Calculate maximum step height at each end of the edge
+        float maxStepUp = Tile.yScale * Mathf.Max(cornerDiff1, cornerDiff2);
+
+        // Calculate maximum drop height at each end of the edge
+        float maxDrop = Tile.yScale * Mathf.Max(-cornerDiff1, -cornerDiff2);
+
+        // Both ends must be within PathStep for steps up, and maxDropHeight for drops down
+        // Fleeing characters can drop by maxDropHeight, others only by PathStep.
+        // A flight's path is sought before its state is set (RunAway()), so fleePathing counts too.
+        // Confused ones could too, while their wander followed a path; their drunken walk keeps off
+        // a drop (DrunkMoveAllowed()), the user's test m. of mod 2050: they fell off ledges into lava.
+        // A chase's longer drops are AddDropsAndLeaps()'s.
+        float stepUp = PathStep;
+        bool canDropFar = fleePathing || state is EState.TurnToFlee or EState.Flee;
+        float allowedDropHeight = canDropFar ? maxDropHeight : stepUp;
+        return maxStepUp <= stepUp && maxDrop <= allowedDropHeight;
+    }
+
+    /// <summary>
+    /// The floor steps up, negative down, from <paramref name="from"/> to <paramref name="to"/> at the two ends
+    /// of the edge between them.
+    /// </summary>
+    private bool GetEdgeSteps(Tile from, Tile to, Tile.EDirection dir, out int cornerDiff1, out int cornerDiff2)
+    {
+        cornerDiff1 = cornerDiff2 = 0;
         if (from == null || to == null)
         {
             return false;
@@ -8692,8 +8761,6 @@ public class Critter : UUObject
         }
 
         // Map direction to edge corners
-        int cornerDiff1, cornerDiff2;
-
         // Corner mapping: h[0]=SW, h[1]=SE, h[2]=NW, h[3]=NE
         switch (dir)
         {
@@ -8737,21 +8804,468 @@ public class Critter : UUObject
             return false;
         }
 
-        // Calculate maximum step height at each end of the edge
-        float maxStepUp = Tile.yScale * Mathf.Max(cornerDiff1, cornerDiff2);
+        return true;
+    }
 
-        // Calculate maximum drop height at each end of the edge
-        float maxDrop = Tile.yScale * Mathf.Max(-cornerDiff1, -cornerDiff2);
+    // The drops and the leaps of a chase (UW.EXE 0x16196, hyp_move, PATHFIND.C). How much of them this creature
+    // accepts is a budget, spent along the whole way: a drop of n floor steps costs n - 1, a leap over a tile 1.
+    private const int LeapBit = 0x20;             // of byte 0Ah of its row: it can leap
+    private const float AirGravity = 12.0f;       // m/s2, the original's 128 height units
+    private const float LeapSeconds = 0.75f;      // the original's leap: 0.84 m up, about a tile and a half long
+    private const float MinFallSpeed = 2.0f;      // m/s along the floor, ours: the slow ones would hang on the edge
+    private const float LandingRoom = 0.15f;      // m, ours: two bodies that just touched, one came down on the other's shoulder
+    private const float LeaveFloorRetry = 5.0f;   // s, ours: the way down or across taken, before it is tried again
 
-        // Both ends must be within PathStep for steps up, and maxDropHeight for drops down
-        // Fleeing characters can drop by maxDropHeight, others only by PathStep.
-        // A flight's path is sought before its state is set (RunAway()), so fleePathing counts too.
-        // Confused ones could too, while their wander followed a path; their drunken walk keeps off
-        // a drop (DrunkMoveAllowed()), the user's test m. of mod 2050: they fell off ledges into lava.
-        float stepUp = PathStep;
-        bool canDropFar = fleePathing || state is EState.TurnToFlee or EState.Flee;
-        float allowedDropHeight = canDropFar ? maxDropHeight : stepUp;
-        return maxStepUp <= stepUp && maxDrop <= allowedDropHeight;
+    private int pathBudget; // of the path being searched, set by GetPath()
+    private readonly Dictionary<Tile, int> dangerOfStep = new Dictionary<Tile, int>();
+    private float leaveFloorBarredUntil;
+
+    /// <summary>
+    /// The danger this creature accepts on its way (UW.EXE 0x1c0ba, acceptable_danger, AI.C): none unless hostile;
+    /// 4 at its kind's average hit points, less when wounded, and up to 3 more for its courage. None for the few
+    /// marked by bit 13 of their first word, nor for the golem of level 6.
+    /// </summary>
+    private int GetPathBudget()
+    {
+        if (attitude != EAttitude.Hostile || stats.AvgHit == 0 || isTurned || WorldTime.Now < leaveFloorBarredUntil
+            || IsAirborne() || movementType == EMovementType.Swimming
+            || (LevelLoader.sLevelLoader.loadedLevel == 6 && whoami == EWhoAmI.Golem))
+        {
+            return 0;
+        }
+
+        return hp * 4 / stats.AvgHit + stats.Courage / 4;
+    }
+
+    /// <summary>
+    /// Adds to the neighbours of <paramref name="from"/> the tiles a chase reaches by a drop or a leap within what
+    /// is left of pathBudget, and puts the cost of each in dangerOfStep.
+    /// </summary>
+    private void AddDropsAndLeaps(Tile from, Tile home, List<Tile> neighbs)
+    {
+        dangerOfStep.Clear();
+        int left = pathBudget - from.danger;
+        if (left <= 0 || movementType == EMovementType.Flying)
+        {
+            return;
+        }
+
+        for (int d = 0; d < 4; ++d)
+        {
+            Tile next = LevelLoader.GetTile(from.x + sideX[d], from.y + sideY[d]);
+            Tile beyond = LevelLoader.GetTile(from.x + 2 * sideX[d], from.y + 2 * sideY[d]);
+            Tile to = null;
+            int cost = GetDrop(from, next, (Tile.EDirection)d) - 1;
+            if (cost > 0 && cost <= left)
+            {
+                to = next;
+            }
+            // the original's leap must leave some of the budget, its drop may take it all
+            else if (left > 1 && CanLeapOver(from, next, beyond, (Tile.EDirection)d))
+            {
+                to = beyond;
+                cost = 1;
+            }
+            else if (left > 1 && CanLeapUp(from, next, (Tile.EDirection)d))
+            {
+                to = next;
+                cost = 1;
+            }
+
+            if (to != null && (to.x - home.x) * (to.x - home.x) + (to.y - home.y) * (to.y - home.y) <= pathRange * pathRange)
+            {
+                neighbs.Add(to);
+                dangerOfStep[to] = cost;
+            }
+        }
+    }
+
+    /// <summary>
+    /// The floor steps down from <paramref name="from"/> to the tile beside it, when they are more than a walk
+    /// takes and there is a floor to land on; else 0.
+    /// </summary>
+    private int GetDrop(Tile from, Tile to, Tile.EDirection dir)
+    {
+        if (!IsLanding(to) || from.DirectionBlocked(dir) || to.OppositeDirectionBlocked(dir) || IsShut(from)
+            || !GetEdgeSteps(from, to, dir, out int step1, out int step2) || Mathf.Max(step1, step2) >= 0)
+        {
+            return 0;
+        }
+
+        int drop = Mathf.Max(-step1, -step2);
+        return drop > 1 ? drop : 0;
+    }
+
+    /// <summary>
+    /// Whether this creature leaps from <paramref name="from"/> over <paramref name="gap"/> to
+    /// <paramref name="to"/>, in a straight line: over water no more than a step below, or over a pit with no water
+    /// in it, to a floor level with its own or a step from it. The original also turns a corner in the air, which is
+    /// left out: the way across a corner passes through the wall beside it.
+    /// </summary>
+    private bool CanLeapOver(Tile from, Tile gap, Tile to, Tile.EDirection dir)
+    {
+        if ((stats.Passive & LeapBit) == 0 || gap == null || gap.type != 1 || gap.door != null || gap.bridge != null
+            || from.bridge != null || !IsLanding(to) || IsShut(from)
+            || from.DirectionBlocked(dir) || to.OppositeDirectionBlocked(dir)
+            || !GetEdgeSteps(from, gap, dir, out int near1, out int near2)
+            || !GetEdgeSteps(gap, to, dir, out int far1, out int far2))
+        {
+            return false;
+        }
+
+        int depth = Mathf.Max(-near1, -near2);
+        int rise = Mathf.Max(near1 + far1, near2 + far2);
+        int fall = Mathf.Max(-near1 - far1, -near2 - far2);
+        bool water = gap.GetFloorTerrain() == ETerrainType.Water;
+        return fall <= 1 && (water ? depth is >= 0 and <= 1 && rise <= 1 : depth > 1 && rise <= 0);
+    }
+
+    /// <summary>
+    /// Whether this creature leaps up from <paramref name="from"/> onto the tile beside it, two floor steps higher.
+    /// Ours, the user's choice of 31 December 2026: the original's creatures go up one step and no more (UW.EXE
+    /// 0x16196), slopes aside. Those that can leap take two here, at a leap's cost, so that a low ledge, one it has just
+    /// come down among them, does not stop it.
+    /// </summary>
+    private bool CanLeapUp(Tile from, Tile to, Tile.EDirection dir)
+    {
+        return (stats.Passive & LeapBit) != 0 && from.bridge == null && IsLanding(to) && !IsShut(from)
+            && !from.DirectionBlocked(dir) && !to.OppositeDirectionBlocked(dir)
+            && GetEdgeSteps(from, to, dir, out int step1, out int step2) && Mathf.Max(step1, step2) == 2;
+    }
+
+    private static Tile.EDirection DirectionOf(int dx, int dy)
+    {
+        return dy > 0 ? Tile.EDirection.North : dx > 0 ? Tile.EDirection.East
+            : dy < 0 ? Tile.EDirection.South : Tile.EDirection.West;
+    }
+
+    /// <summary>Whether the next few steps of <paramref name="way"/> have a leap up a ledge among them.</summary>
+    private bool LeapsUpOn(List<Vector3> way)
+    {
+        if (way == null || (stats.Passive & LeapBit) == 0)
+        {
+            return false;
+        }
+
+        Tile from = cachedCurrentTile;
+        for (int i = 0; i < way.Count && i < 4; ++i)
+        {
+            Tile to = LevelLoader.GetTile(way[i]);
+            if (from == null || to == null)
+            {
+                return false;
+            }
+
+            int dx = to.x - from.x;
+            int dy = to.y - from.y;
+            if (Mathf.Abs(dx) + Mathf.Abs(dy) == 1 && CanLeapUp(from, to, DirectionOf(dx, dy)))
+            {
+                return true;
+            }
+
+            from = to;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Whether this creature leaps up to its target before it strikes, instead of striking from under the ledge,
+    /// where it cannot go nearer and hit him from up to five metres away (MustCloseIn()). Ours, the user's choice of
+    /// 1 January 2027. With no room up there it strikes from below, until the leap is tried again.
+    /// </summary>
+    private bool MustLeapUp()
+    {
+        return (stats.Passive & LeapBit) != 0 && type != EObjectType.Tyball
+            && GetTargetFootPos().y - GetFeetY() > 1.5f * Tile.yScale && GetPathBudget() > 1
+            && GetPath(out List<Vector3> way, transform.position, GetTargetFootPos(), mayLeaveFloor: true) && LeapsUpOn(way);
+    }
+
+    private static bool IsShut(Tile t)
+    {
+        return t.door != null && !t.door.isOpen;
+    }
+
+    /// <summary>
+    /// Whether a drop or a leap may end on <paramref name="t"/>: a floor this creature can stand on, so never
+    /// water, and lava only for one that fire does not hurt. A choice of ours (31 December 2026): the original
+    /// lets the others land on lava too, at a cost of 2, and here none should be seen to jump into it.
+    /// </summary>
+    private bool IsLanding(Tile t)
+    {
+        return t != null && t.type != 0 && t.bridge == null && !IsShut(t)
+            && !IsLavaToAvoid(t) && CanTraverseTerrain(t);
+    }
+
+    // In the air: where it comes down, how fast it goes, for how long it has been, and whether it is a leap
+    // (a drawn arc) or a fall. dropTo is the tile below the edge it is walking off.
+    private bool inAir;
+    private bool leaping;
+    private Vector3 airLanding;
+    private Vector3 airVelocity;
+    private float leapWait; // before a leap goes forward, s
+    private float airTime;
+    private Tile dropTo;
+
+    /// <summary>A chaser that has walked past the edge of a drop (dropTo) starts its fall.</summary>
+    private void StartFallPastEdge()
+    {
+        if (!inAir && dropTo != null && cachedCurrentTile == dropTo)
+        {
+            Vector3 p = transform.position;
+            if (GetFeetY() - dropTo.GetStandingFloorY(p.x, p.z) > FloorStep + 0.1f)
+            {
+                if (!FindLandingSpot(dropTo, p, out airLanding))
+                {
+                    airLanding = GetNearestPointIn(dropTo, p);
+                }
+                inAir = true;
+                leaping = false;
+                airVelocity = Vector3.zero;
+                airTime = 0.0f;
+            }
+            dropTo = null;
+        }
+    }
+
+    /// <summary>
+    /// A chaser at the edge of its next step, when that is a drop or a leap: it leaps once at the edge and facing
+    /// the other side, and walks off a drop only when there is room to land. Returns whether the walk stops here
+    /// for this frame.
+    /// </summary>
+    private bool TryLeaveFloor()
+    {
+        dropTo = null;
+        if (IsAirborne() || movementType == EMovementType.Swimming || path == null || path.Count == 0 || cachedCurrentTile == null)
+        {
+            return false;
+        }
+
+        Tile from = cachedCurrentTile;
+        Tile to = LevelLoader.GetTile(path[0]);
+        if (to == null || to == from)
+        {
+            return false;
+        }
+
+        int dx = to.x - from.x;
+        int dy = to.y - from.y;
+        int length = Mathf.Abs(dx) + Mathf.Abs(dy);
+        if ((dx != 0 && dy != 0) || length > 2)
+        {
+            return false;
+        }
+
+        Tile.EDirection dir = DirectionOf(dx, dy);
+        Vector3 p = transform.position;
+        Vector3 landing;
+        bool up = length == 1 && CanLeapUp(from, to, dir);
+        if (length == 1 && !up)
+        {
+            if (GetDrop(from, to, dir) == 0)
+            {
+                return false;
+            }
+
+            dropTo = to;
+            Vector3 toFoot = GetNearestPointIn(to, p) - p;
+            toFoot.y = 0.0f;
+            if (toFoot.magnitude > Tile.xzScale || FindLandingSpot(to, p, out landing))
+            {
+                return false;
+            }
+        }
+        else
+        {
+            if (!up && !CanLeapOver(from, LevelLoader.GetTile(from.x + dx / 2, from.y + dy / 2), to, dir))
+            {
+                return false;
+            }
+
+            Vector3 edge = GetNearestPointIn(from, path[0]);
+            Vector3 toEdge = edge - p;
+            toEdge.y = 0.0f;
+            if (toEdge.magnitude > 0.35f)
+            {
+                path.Insert(0, edge);
+                return false;
+            }
+
+            if (!TurnTo(path[0], approachTurnSpeed, 20.0f))
+            {
+                return true;
+            }
+
+            if (FindLandingSpot(to, p, out landing) && StartLeap(landing, up))
+            {
+                return true;
+            }
+        }
+
+        // no room there: it does without, as before, and tries again later
+        dropTo = null;
+        path = null;
+        leaveFloorBarredUntil = WorldTime.Now + LeaveFloorRetry;
+        SetState(EState.Idle);
+        return true;
+    }
+
+    /// <summary>
+    /// The point of <paramref name="to"/> nearest <paramref name="from"/> with room for this creature, or one a
+    /// little to either side: the player often stands right at the foot of the ledge.
+    /// </summary>
+    private bool FindLandingSpot(Tile to, Vector3 from, out Vector3 spot)
+    {
+        CharacterController body = cachedCharacterController;
+        Vector3 across = Mathf.Abs(to.GetCenter().x - from.x) > Mathf.Abs(to.GetCenter().z - from.z) ? Vector3.forward : Vector3.right;
+        float aside = 2.0f * body.radius + 0.3f;
+        Vector3 toCentre = transform.TransformPoint(body.center) - transform.position + 0.1f * Vector3.up;
+        for (int i = 0; i < 3; ++i)
+        {
+            spot = GetNearestPointIn(to, from + (i == 0 ? 0.0f : i == 1 ? aside : -aside) * across);
+            if (!IsTakenByAnother(spot, LandingRoom) && IsClearFor(spot + toCentre))
+            {
+                return true;
+            }
+        }
+
+        spot = Vector3.zero;
+        return false;
+    }
+
+    /// <summary>Whether its body, centred at <paramref name="centre"/>, is free of the level's walls and ceilings.</summary>
+    private bool IsClearFor(Vector3 centre)
+    {
+        CharacterController body = cachedCharacterController;
+        Vector3 half = Mathf.Max(0.0f, 0.5f * body.height - body.radius) * Vector3.up;
+        return !Physics.CheckCapsule(centre - half, centre + half, 0.9f * body.radius, LayerMasks.EnvironmentAndCeiling,
+            QueryTriggerInteraction.Ignore);
+    }
+
+    /// <summary>
+    /// Leaps to <paramref name="landing"/>, if nothing of the level is in the way of the arc. One going
+    /// <paramref name="up"/> a ledge rises first, and goes forward once its feet are over it.
+    /// </summary>
+    private bool StartLeap(Vector3 landing, bool up)
+    {
+        Vector3 p = transform.position;
+        float rise = landing.y - FloorUnderWalker(p, GetFeetY());
+        Vector3 velocity = landing - p;
+        velocity.y = rise / LeapSeconds + 0.5f * AirGravity * LeapSeconds;
+        float wait = 0.0f;
+        if (up)
+        {
+            float over = rise + 0.05f;
+            wait = (velocity.y - Mathf.Sqrt(Mathf.Max(0.0f, velocity.y * velocity.y - 2.0f * AirGravity * over))) / AirGravity;
+        }
+        velocity.x /= LeapSeconds - wait;
+        velocity.z /= LeapSeconds - wait;
+
+        Vector3 centre = transform.TransformPoint(cachedCharacterController.center) + 0.1f * Vector3.up;
+        for (int i = 1; i <= 8; ++i)
+        {
+            if (!IsClearFor(centre + LeapOffset(velocity, wait, i * LeapSeconds / 8.0f)))
+            {
+                return false;
+            }
+        }
+
+        inAir = true;
+        leaping = true;
+        airLanding = landing;
+        airVelocity = velocity;
+        leapWait = wait;
+        airTime = 0.0f;
+        // whatever clip it chases on (GaitClip())
+        ChangeAnimation("Run");
+        return true;
+    }
+
+    /// <summary>
+    /// How far from where it began a leap is after <paramref name="time"/> seconds: <paramref name="velocity"/> its
+    /// speed forward, from <paramref name="wait"/> seconds on, and its speed up at the start.
+    /// </summary>
+    private static Vector3 LeapOffset(Vector3 velocity, float wait, float time)
+    {
+        Vector3 offset = Mathf.Max(0.0f, time - wait) * velocity;
+        offset.y = time * velocity.y - 0.5f * AirGravity * time * time;
+        return offset;
+    }
+
+    /// <summary>One frame of a leap or a fall.</summary>
+    private void UpdateAir()
+    {
+        float dt = WorldTime.DeltaTime;
+        if (dt <= 1e-7f || cachedCharacterController == null || !cachedCharacterController.enabled)
+        {
+            return;
+        }
+
+        Vector3 motion;
+        if (leaping)
+        {
+            float before = airTime;
+            airTime = Mathf.Min(airTime + dt, LeapSeconds);
+            motion = LeapOffset(airVelocity, leapWait, airTime) - LeapOffset(airVelocity, leapWait, before);
+            Vector3 centre = transform.TransformPoint(cachedCharacterController.center) + motion;
+            if (IsClearFor(centre + 0.1f * Vector3.up))
+            {
+                transform.position += motion;
+                if (airTime >= LeapSeconds)
+                {
+                    inAir = false;
+                    if (state == EState.Approach)
+                    {
+                        ChangeAnimation(GaitClip(ChaseSpeed));
+                    }
+                }
+                return;
+            }
+
+            // Something has come in the way, a door: it falls where it is.
+            leaping = false;
+            airLanding = transform.position;
+            airVelocity = Vector3.zero;
+            airTime = 0.0f;
+            return;
+        }
+
+        airTime += dt;
+        motion = dt * airVelocity - 0.5f * AirGravity * dt * dt * Vector3.up;
+        airVelocity.y -= AirGravity * dt;
+        Vector3 along = airLanding - transform.position;
+        along.y = 0.0f;
+        motion += Mathf.Min(along.magnitude, Mathf.Max(ChaseSpeed, MinFallSpeed) * dt) * along.normalized;
+        cachedCharacterController.Move(ApplyOverlapAvoidance(motion, updateWallRubTime: false));
+
+        // The edge it has just left counts as ground to the controller, so that is asked only after a while: it
+        // stands on something that is not the floor. On somebody's head, one who came under it, it slides off, or
+        // waits there for room: landed, nothing would bring it down when he walks away.
+        float feet = GetFeetY();
+        bool landed = feet - FloorUnderWalker(transform.position, feet) < 0.1f;
+        if (!landed && airTime > 0.6f && cachedCharacterController.isGrounded)
+        {
+            Vector3 p = transform.position;
+            airVelocity = Vector3.zero;
+            bool onSomebody = IsTakenByAnother(p + 0.5f * Vector3.down, LandingRoom);
+            if ((onSomebody || airTime < 3.0f) && FindLandingSpot(LevelLoader.GetTile(p), p, out Vector3 aside)
+                && new Vector2(aside.x - p.x, aside.z - p.z).sqrMagnitude > 0.01f)
+            {
+                airLanding = aside;
+            }
+            else
+            {
+                landed = !onSomebody;
+            }
+        }
+        else if (airTime > 3.0f)
+        {
+            landed = true;
+        }
+        if (landed)
+        {
+            inAir = false;
+        }
     }
 
     /// <summary>Raises the four corner heights of <paramref name="t"/> to the top of its bridge's deck, in floor units.</summary>
@@ -12088,6 +12602,11 @@ public class Critter : UUObject
             critterData.barterLikes = likes.ConvertAll(e => (int)e);
             critterData.barterDislikes = dislikes.ConvertAll(e => (int)e);
             critterData.path = path != null ? new List<Vector3>(path) : null;
+            if (inAir)
+            {
+                // a load finds it landed
+                critterData.position = airLanding + 0.05f * Vector3.up;
+            }
             critterData.awareOfPlayer = awareOfPlayer;
             critterData.alertedByPlayer = alertedByPlayer;
             critterData.provokedFromRange = provokedFromRange;

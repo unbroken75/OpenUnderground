@@ -2,6 +2,8 @@
 
 ## Next release
 
+- A ledge no longer saves you from what is chasing you. A hostile creature jumps down after you, as in the original: a healthy goblin from as high as a house, a badly wounded one from much less. And many of them, goblins, rats, spiders and trolls too, leap over a pit or a strip of water one tile wide, or up a ledge two steps high, where the original's stop at one.
+
 - The Void drains you by how healthy you are, as in the original: fast while you are strong, hardly at all when you are weak, and never to death. Each time the view flashes and sways, and the compass there wanders by itself. Leaving the path still hurts far more, but no longer kills.
 
 - The rocks that fall behind you on level 2 make a heap that closes the way back, as in the original: it could be walked round, and jumped over. Boulders are much heavier, too heavy to push, and a large one stays where it lay after a load.
