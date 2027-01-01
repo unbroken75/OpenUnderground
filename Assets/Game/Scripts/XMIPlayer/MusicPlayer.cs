@@ -113,6 +113,19 @@ public partial class MusicPlayer : MonoBehaviour
     // How much louder the track playing is made than the synthesizer plays it: OplTrackGain().
     private volatile float trackGain = 1f;
 
+    // --- Fading out ---
+    // Seconds a recorded track takes to fade under whatever follows it: it has no release or reverb of its
+    // own, so cut, it stopped dead.
+    private const float RecordedFade = 0.5f;
+    // An XMI is fading (FadeOut()): it still sounds, but no longer counts as playing. What is left of it, 1 to
+    // 0, stays at 0 until the next track starts; the volume is its square, which falls evenly to the ear.
+    private bool fading;
+    private float fadeSeconds;
+    private volatile float fadeLeft = 1f;
+    private float FadeGain => fadeLeft * fadeLeft;
+    // The last one rendered, on the audio thread: each buffer slides from it, with no steps.
+    private float renderedFade = 1f;
+
     // --- Recorded music: mp3, ogg and wav, the player's own tracks ---
     // Played by Unity's decoder on an AudioSource of their own. Not this object's: its
     // OnAudioFilterRead() writes the synthesizer over whatever its source plays.
@@ -192,11 +205,7 @@ public partial class MusicPlayer : MonoBehaviour
         // and the external synthesizer, when it is the one chosen (MusicPlayerExternalMidi.cs)
         InitializeExternalMidi();
         
-        clipSource = new GameObject("RecordedMusic").AddComponent<AudioSource>();
-        clipSource.transform.SetParent(transform, false);
-        clipSource.playOnAwake = false;
-        clipSource.spatialBlend = 0.0f;
-        clipSource.outputAudioMixerGroup = GetComponent<AudioSource>().outputAudioMixerGroup;
+        clipSource = NewClipSource();
 
         // --- 3. Set up sound folder path ---
         try
@@ -208,6 +217,16 @@ public partial class MusicPlayer : MonoBehaviour
             Debug.LogError($"Error finding user data path: {ex.Message}");
             Debug.LogWarning("Make sure the 'SOUND' folder is accessible.");
         }
+    }
+
+    private AudioSource NewClipSource()
+    {
+        AudioSource source = new GameObject("RecordedMusic").AddComponent<AudioSource>();
+        source.transform.SetParent(transform, false);
+        source.playOnAwake = false;
+        source.spatialBlend = 0.0f;
+        source.outputAudioMixerGroup = GetComponent<AudioSource>().outputAudioMixerGroup;
+        return source;
     }
 
     void OnValidate()
@@ -227,6 +246,15 @@ public partial class MusicPlayer : MonoBehaviour
         if (clipSource != null)
         {
             clipSource.volume = masterVolumeScale * duckMultiplier;
+        }
+
+        if (fading)
+        {
+            fadeLeft = Mathf.Max(0f, fadeLeft - Time.unscaledDeltaTime / fadeSeconds);
+            if (fadeLeft <= 0f)
+            {
+                StopMusic();
+            }
         }
 
         // the external synthesizer's volume, and the soundfont back if its port stopped answering
@@ -644,9 +672,46 @@ public partial class MusicPlayer : MonoBehaviour
     }
 
     /// <summary>
-    /// Stop music playback completely.
+    /// The track playing fades out in so many seconds, where silence follows it. IsPlaying is false at once,
+    /// and a track started meanwhile takes its place.
+    /// </summary>
+    public void FadeOut(float seconds)
+    {
+        if (sequencer == null || !sequencer.IsLoaded)
+        {
+            StopMusic(seconds);
+            return;
+        }
+        fading = true;
+        fadeSeconds = seconds;
+        followTrack = null;
+        currentTrack = "";
+    }
+
+    /// <summary>A recorded track taken out of the player's hands: it fades, then goes with its source and request.</summary>
+    private IEnumerator FadeAway(AudioSource source, AudioClip old, UnityWebRequest web, float seconds)
+    {
+        for (float left = 1f; left > 0f && source.isPlaying; left -= Time.unscaledDeltaTime / seconds)
+        {
+            source.volume = masterVolumeScale * duckMultiplier * left * left;
+            yield return null;
+        }
+        source.Stop();
+        source.clip = null;
+        Destroy(source.gameObject);
+        Destroy(old);
+        web?.Dispose();
+    }
+
+    /// <summary>
+    /// Stop music playback completely. A recorded track fades on its own, under what follows.
     /// </summary>
     public void StopMusic()
+    {
+        StopMusic(RecordedFade);
+    }
+
+    private void StopMusic(float recordedFade)
     {
         // Clear sequencer (IsLoaded is checked in OnAudioFilterRead)
         sequencer = null;
@@ -654,6 +719,13 @@ public partial class MusicPlayer : MonoBehaviour
 
         ++clipRequest;
         clipLoading = false;
+        if (clip != null && clipSource.isPlaying)
+        {
+            StartCoroutine(FadeAway(clipSource, clip, clipWeb, recordedFade));
+            clipSource = NewClipSource();
+            clip = null;
+            clipWeb = null;
+        }
         if (clipSource != null)
         {
             clipSource.Stop();
@@ -682,6 +754,12 @@ public partial class MusicPlayer : MonoBehaviour
             }
         }
         forgetHeldNotes = true;
+        if (fading)
+        {
+            // what was fading must not come back at full volume under the next track
+            fading = false;
+            SilenceSynthesizer();
+        }
         
         currentTrack = "";
     }
@@ -691,7 +769,7 @@ public partial class MusicPlayer : MonoBehaviour
     /// </summary>
     public bool IsPlaying
     {
-        get { return (sequencer != null && sequencer.IsLoaded) || clipLoading || (clipSource != null && clipSource.isPlaying); }
+        get { return (sequencer != null && sequencer.IsLoaded && !fading) || clipLoading || (clipSource != null && clipSource.isPlaying); }
     }
 
     /// <summary>
@@ -811,6 +889,7 @@ public partial class MusicPlayer : MonoBehaviour
     {
         ResetVoiceStats();
         RebuildVelocityRemap();
+        fadeLeft = 1f;
 
         // Create sequencer - TPQN will be auto-calculated from meta-events
         sequencer = new XMISequencer(fullPath, commandQueue, SynthesisRate, loop);
@@ -1181,6 +1260,11 @@ public partial class MusicPlayer : MonoBehaviour
         Span<float> rightBuffer = stackalloc float[sampleCount];
         synthesizer.Render(leftBuffer, rightBuffer);
 
+        // a fade slides across the buffer; a new track starts at its full volume
+        float fadeTo = FadeGain;
+        float fadeFrom = Mathf.Max(renderedFade, fadeTo);
+        renderedFade = fadeTo;
+
         // Apply stereo width mixing, master volume scaling, and interleave
         for (int i = 0, j = 0; i < sampleCount; i++)
         {
@@ -1192,7 +1276,7 @@ public partial class MusicPlayer : MonoBehaviour
             float mixedLeft = mono + (left - mono) * stereoWidth;
             float mixedRight = mono + (right - mono) * stereoWidth;
             
-            float vol = masterVolumeScale * duckMultiplier * trackGain;
+            float vol = masterVolumeScale * duckMultiplier * trackGain * (fadeFrom + (fadeTo - fadeFrom) * i / sampleCount);
             data[j++] = mixedLeft * vol;
             data[j++] = mixedRight * vol;
         }

@@ -2,6 +2,8 @@
 
 ## Next release
 
+- When a fight, an alarm or a talk ends and silence follows, the music fades out instead of being cut. A track of your own, an mp3 for instance, fades under the one that follows.
+
 - The achievement for talking with everyone can be earned: it also asked for people who are not in the game.
 
 - The Acknowledgements show the number of the page, and how many there are.

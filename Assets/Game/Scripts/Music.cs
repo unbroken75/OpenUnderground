@@ -48,6 +48,14 @@ public class Music : MonoBehaviour
     public float openingSilence = 10.0f;
 
 
+    /// <summary>Seconds a track takes to fade where silence follows it: after a fight, a warning, a talk.</summary>
+    /// <remarks>
+    /// Ours, the user's choice of 2 January 2027. The original never fades (UW.EXE 0x1f39c, load_new_music, SOUND.C),
+    /// but it has no silence between tracks either: nothing covers the cut there. Where another track follows, it
+    /// takes over at once, as in the original.
+    /// </remarks>
+    private const float SilenceFade = 2.0f;
+
     private EMusicState musicState = EMusicState.ExploringA;
     private float combatTime;
 
@@ -634,7 +642,7 @@ public class Music : MonoBehaviour
         // next selection.
         if (musicPlayer != null && SilenceBetweenTracks && !IsExploringState(musicState))
         {
-            musicPlayer.StopMusic();
+            musicPlayer.FadeOut(SilenceFade);
             currentPlayingTrack = "";
             musicState = EMusicState.ExploringA;
             exploringSilenceTimer = TakeSilenceLength();
@@ -652,7 +660,7 @@ public class Music : MonoBehaviour
         if (pool.Count == 0)
         {
             // Nothing to play: silence, and a look again in a while rather than on every frame.
-            musicPlayer.StopMusic();
+            musicPlayer.FadeOut(SilenceFade);
             currentPlayingTrack = "";
             exploringSilenceTimer = noTrackRetry;
             return;
@@ -759,7 +767,7 @@ public class Music : MonoBehaviour
         string path = MusicConfig.Pick(SituationOf(state), keep);
         if (path == null)
         {
-            musicPlayer.StopMusic();
+            musicPlayer.FadeOut(SilenceFade);
             currentPlayingTrack = "";
             return;
         }

@@ -23,7 +23,7 @@ using Debug = UnityEngine.Debug;
 /// audio callback. With the MIDI device chosen and no port, or a port that stopped answering, the
 /// music is silent (the user's rule, 15 November 2026: the soundfont plays only when it is the one
 /// chosen); the synthesizer still runs the track, so that it carries on where it is when the port
-/// comes back or a soundfont is chosen. The music volume and the cutscenes' ducking become the MT-32's
+/// comes back or a soundfont is chosen. The music volume, the cutscenes' ducking and a fade become the MT-32's
 /// master volume, full volume being the original's level.
 /// What no port says: Munt's Windows driver plays by itself when its window, mt32emu-qt, is closed,
 /// and answers as before, so the music goes on there without the instruments the track had set until
@@ -164,13 +164,13 @@ public partial class MusicPlayer
     }
 
     /// <summary>
-    /// The MT-32's master volume for the music volume and the ducking: full volume is 100, the
+    /// The MT-32's master volume for the music volume, the ducking and a fade: full volume is 100, the
     /// original's level, and the curve is a square root, so the default 50% is 71 - about as loud as the
     /// soundfonts at 50% (the user's, 15 November 2026: linear, 50 was a little too soft).
     /// </summary>
     private int ExternalVolume()
     {
-        float v = Mathf.Clamp01(masterVolumeScale * duckMultiplier);
+        float v = Mathf.Clamp01(masterVolumeScale * duckMultiplier * FadeGain);
         return Mathf.Clamp(Mathf.RoundToInt(100f * Mathf.Sqrt(v)), 0, 100);
     }
 
