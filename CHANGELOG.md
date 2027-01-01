@@ -2,6 +2,12 @@
 
 ## Next release
 
+- You can fish wherever there is water within a tile in front of you, without having to look down at it, from a high bank too. The fish you catch goes into your hand, as in the original, and falls at your feet only when you can carry no more: they were flung about and lost in the water.
+
+- What you throw against a wall or the bank sinks when it slides into the water: it stayed there. The pool by the sluice of level 3 is water like any other, where things sink and fish bite.
+
+- The water does not take everything, as in the original: a wand with its spell, a large pile of coins, now and then a key or a gem, or a bag with one of them inside, stays on the bottom, where you can pick it up.
+
 - The one book that explodes does it in the original's words and with its force, 3 to 24 points, so open it in good health.
 
 - The mantra that leads to the Cup of Wonder gives the direction from any level, with how far above or below it is, and is silent once you have found it, as in the original.

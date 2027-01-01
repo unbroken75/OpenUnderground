@@ -86,7 +86,6 @@ public class ComObjProps
    /// </summary>
    public bool usedByMissiles => (qualityClass & 2) != 0;
    public bool stackable => (flags & (1 << 6)) == 0;
-   public bool floats => (unknown >> 2) == 15;
    public bool canBeSummoned => (unknown & (1 << 2)) == 0;
 
    /// <summary>

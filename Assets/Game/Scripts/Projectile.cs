@@ -399,7 +399,7 @@ public class Projectile : UUObject
     private bool Burst(Vector3 point)
     {
         Tile tile = LevelLoader.GetTile(point);
-        if (tile != null && tile.GetFloorTerrain() == ETerrainType.Water && point.y < tile.GetFloorY(point.x, point.z) + 0.25f)
+        if (tile != null && tile.GetFloorTerrain() == ETerrainType.Water && point.y < tile.GetStandingFloorY(point.x, point.z) + 0.25f)
         {
             return true;
         }

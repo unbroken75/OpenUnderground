@@ -46,6 +46,8 @@ public class UUObjectSaveData : LevelObjectSaveData
     // An item set into something keeps still, out of the physics, until it is taken (UUObject.heldInPlace); false
     // in older saves.
     public bool heldInPlace;
+    // The water has kept it where it lies (UUObject.keptByWater); false in older saves.
+    public bool keptByWater;
 }
 
 public enum EAction
@@ -1968,6 +1970,7 @@ public class UUObject : LevelObject
         watchStillSeconds = 0.0f;
         watchedFrame = Time.frameCount;
         workedSwitch = false;
+        keptByWater = false;
     }
 
     // This flight has worked a button or a pull chain.
@@ -2467,7 +2470,7 @@ public class UUObject : LevelObject
 
     public static bool CloseToFloor(Vector3 point, Tile t)
     {
-        float y = t.GetFloorY(point.x, point.z);
+        float y = t.GetStandingFloorY(point.x, point.z);
         return point.y < y + 0.1f;
     }
 
@@ -2626,20 +2629,8 @@ public class UUObject : LevelObject
             break;
         case ETerrainType.Water:
             {
-                if (!DataLoader.sDataLoader.comObjProps[(int)type].floats)
-                {
-                    Utils.DestroyItem(this);
-                }
-                else
-                {
-                    floating = true;
-                }
-                SpawnSplash(DataLoader.sDataLoader.splash, DataLoader.sDataLoader.waterSplashParticle, collision.relativeVelocity);
-
-                if (type == EObjectType.Fish)
-                {
-                    PlayerData.sData.releasedFish = true;
-                }
+                MeetWater(collision);
+                floating = true;
             }
             break;
         default:
@@ -2666,6 +2657,69 @@ public class UUObject : LevelObject
                 rb.linearVelocity *= 1.0f - Mathf.Pow(0.08f, 60.0f * Time.deltaTime);
             }
         }
+    }
+
+    /// <summary>
+    /// A thrown or fired object that touched a wall or the bank first and then slid into the water: the level is one
+    /// collider, so OnCollisionEnter() is not called again for the water. The original looks where the object comes to
+    /// rest (UW.EXE 0x2be7f (mob_to_static, OBJPHYS.C)).
+    /// </summary>
+    public void OnCollisionStay(Collision collision)
+    {
+        if (!watchFlight || keptByWater)
+        {
+            return;
+        }
+
+        for (int i = 0; i < collision.contactCount; ++i)
+        {
+            ContactPoint c = collision.GetContact(i);
+            Tile t = LevelLoader.GetClosestTile(c.point);
+            if (t.GetFloorTerrain() == ETerrainType.Water && CloseToFloor(c, t))
+            {
+                MeetWater(collision);
+                return;
+            }
+        }
+    }
+
+    // It has met the water, which kept it unless it is gone: it lies there, and is not tried again until it is thrown.
+    [System.NonSerialized] private bool keptByWater;
+
+    private void MeetWater(Collision collision)
+    {
+        if (!keptByWater)
+        {
+            // An object that stops in the water meets the original's disposal gate twice, as it comes to rest and
+            // as it is set down there (UW.EXE 0x2be7f (mob_to_static, OBJPHYS.C), 0x2c25d (obj_deal, OBJPHYS.C)).
+            keptByWater = true;
+            if (!IsTenacious(10 + Random.Range(0, 3)) || !IsTenacious(10 + Random.Range(0, 3)))
+            {
+                Utils.DestroyItem(this);
+            }
+        }
+        SpawnSplash(DataLoader.sDataLoader.splash, DataLoader.sDataLoader.waterSplashParticle, collision.relativeVelocity);
+
+        if (type == EObjectType.Fish)
+        {
+            PlayerData.sData.releasedFish = true;
+        }
+    }
+
+    /// <summary>
+    /// Whether the original keeps the object when it would clear it away: its value in COMOBJ.DAT, and half of a pile
+    /// beyond the first, above <paramref name="range"/>, or something inside it that is kept so, the spell of a wand
+    /// included (UW.EXE 0x29ae6 (chkTenacious, OBJECTS.C), 0x29b66 (Obj_Elem_Fate, OBJECTS.C)).
+    /// </summary>
+    private bool IsTenacious(int range)
+    {
+        if (isTurned || DataLoader.sDataLoader.comObjProps[(int)type].keepValue + (quantity - 1) / 2 > range
+            || this is Wand { HoldsSpell: true })
+        {
+            return true;
+        }
+
+        return contents != null && contents.Exists(inside => inside != null && inside.IsTenacious(range));
     }
 
     private double timeSinceLastImpactSound;
@@ -2775,6 +2829,7 @@ public class UUObject : LevelObject
             uuData.loreResultLoreLevel = loreResultLoreLevel;
             uuData.enchantmentName = enchantmentName;
             uuData.quantity = quantity;
+            uuData.keptByWater = keptByWater;
             
             if (contents != null && contents.Count > 0)
             {
@@ -2844,6 +2899,7 @@ public class UUObject : LevelObject
             enchantmentName = uuData.enchantmentName;
             UpdateEnchantmentState();
             quantity = uuData.quantity;
+            keptByWater = uuData.keptByWater;
             
             if (uuData.contents != null && uuData.contents.Count > 0)
             {
