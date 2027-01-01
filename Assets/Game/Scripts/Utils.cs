@@ -99,6 +99,24 @@ public enum EControlMask
 
 public class Utils
 {
+    /// <summary>The bone or part of a model called <paramref name="boneName"/>, at any depth under <paramref name="parent"/>; null if none.</summary>
+    public static Transform FindInModel(Transform parent, string boneName)
+    {
+        foreach (Transform child in parent)
+        {
+            if (child.name == boneName)
+            {
+                return child;
+            }
+            Transform found = FindInModel(child, boneName);
+            if (found != null)
+            {
+                return found;
+            }
+        }
+        return null;
+    }
+
     private static readonly Collider[] cachedColliders = new Collider[32];
     
     /// <summary>Seconds between two steps of a colour cycle: the moving spell icons and the lit lights in the inventory.</summary>

@@ -2,6 +2,10 @@
 
 ## Next release
 
+- Flying creatures no longer hang still in the air: bats, mongbats and imps go up and down with the beat of their wings, gazers and ghosts float. One that runs away climbs out of your reach, as in the original, so keep a bow at hand.
+
+- Creatures no longer get caught on the sharp point of a slanted wall: they go round it. And they no longer take the open side of some slanted walls for a wall.
+
 - A high pillar or ledge no longer saves you from a mage or a goblin with a sling: they find a place to shoot you from, as in the original, and aim at your head when the edge hides the rest of you.
 
 - You can fish wherever there is water within a tile in front of you, without having to look down at it, from a high bank too. The fish you catch goes into your hand, as in the original, and falls at your feet only when you can carry no more: they were flung about and lost in the water.

@@ -186,13 +186,13 @@ public class Tile
          blocked = ( type == 2 || type == 3 );
          break;
       case EDirection.East:
-         blocked = ( type == 3 || type == 4 );
+         blocked = ( type == 3 || type == 5 );
          break;
       case EDirection.South:
          blocked = ( type == 4 || type == 5 );
          break;
       case EDirection.West:
-         blocked = ( type == 5 || type == 2 );
+         blocked = ( type == 4 || type == 2 );
          break;
 
       case EDirection.NorthEast:

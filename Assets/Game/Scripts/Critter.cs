@@ -2508,6 +2508,14 @@ public class Critter : UUObject
         return Vector3.zero;
     }
 
+    /// <summary>
+    /// A flyer that runs away climbs, out of the fight, up to this height: the original's picks at random, on
+    /// every tick, between one step of pitch down and three up, a step up on average, 8 units of height a second,
+    /// until it is over 110 units (UW.EXE 0x1a0aa (crit_flee, AI.C)).
+    /// </summary>
+    private const float FleeCeiling = 110.0f * yScale;
+    private const float FleeClimbSpeed = 8.0f * yScale;
+
     bool MoveAlongPath(float moveSpeed, float doneDistance)
     {
         // No way left: there already (fix 497)
@@ -2518,6 +2526,7 @@ public class Critter : UUObject
 
         bool done = false;
         bool climbFirst = false;
+        float fleeClimb = 0.0f;
         Vector3 off = path[0] - transform.position;
         if (movementType != EMovementType.Flying)
         {
@@ -2531,14 +2540,20 @@ public class Critter : UUObject
             {
                 // by a door: no bob, so as to pass under the frame
             }
-            else
+            else if (flyerBob is not { Winged: true })
             {
-                // bob
+                // bob; the winged ones' is their wings' (FlyerBob)
                 flyerBobTime += WorldTime.DeltaTime;
                 targetY += flyerBobMagnitude * Mathf.Sin(flyerBobTime * flyerBobSpeed);
+                flyerBobFrame = Time.frameCount;
             }
 
             float currentY = transform.position.y;
+            if (state == EState.Flee)
+            {
+                // it comes no lower than it has climbed
+                targetY = Mathf.Max(targetY, currentY);
+            }
             float deckTop = GetBridgeDeckUnder(path[0], path[0].y);
             float overDeck = deckTop + FlyerBodyBelow + 0.25f;
             if (currentY < overDeck - 0.05f && !IsUnderBridge(transform.position, currentY))
@@ -2550,7 +2565,12 @@ public class Critter : UUObject
             }
             else
             {
-                targetY = Mathf.Min(targetY, GetFlightLimit(cachedCurrentTile, currentY), GetFlightLimit(next, currentY));
+                float limit = Mathf.Min(GetFlightLimit(cachedCurrentTile, currentY), GetFlightLimit(next, currentY));
+                targetY = Mathf.Min(targetY, limit);
+                if (state == EState.Flee)
+                {
+                    fleeClimb = Mathf.Clamp(Mathf.Min(FleeCeiling, limit) - currentY, 0.0f, FleeClimbSpeed * WorldTime.DeltaTime);
+                }
             }
             off.y = targetY - currentY;
         }
@@ -2586,6 +2606,8 @@ public class Critter : UUObject
                 Vector3 blendedDir = Vector3.Slerp(off.normalized, (off.normalized + doorSteering).normalized, 0.4f);
                 motion = distance * blendedDir;
             }
+
+            motion.y += fleeClimb;
 
             bool climbing = false;
             if (movementType != EMovementType.Flying)
@@ -2793,8 +2815,8 @@ public class Critter : UUObject
     }
 
     /// <summary>
-    /// In its combat stance a flyer rises or sinks to GetFlyerCombatY(), at 1 m a second (ours), and
-    /// keeps still within one unit of it, as the original's does.
+    /// In its combat stance a flyer rises or sinks to GetFlyerCombatY(), at the original's two steps of pitch,
+    /// 1.5 m a second, and stays there within one unit: the small ups and downs are its model's (FlyerBob).
     /// </summary>
     private void UpdateFlyerCombatHeight()
     {
@@ -2808,8 +2830,31 @@ public class Critter : UUObject
         float dz = wanted - currentY;
         if (Mathf.Abs(dz) > yScale)
         {
-            cachedCharacterController.Move(Mathf.Sign(dz) * Mathf.Min(Mathf.Abs(dz), 1.0f * WorldTime.DeltaTime) * Vector3.up);
+            cachedCharacterController.Move(Mathf.Sign(dz) * Mathf.Min(Mathf.Abs(dz), 16.0f * yScale * WorldTime.DeltaTime) * Vector3.up);
         }
+    }
+
+    private FlyerBob flyerBob;
+    private int flyerBobFrame = -1;
+
+    /// <summary>
+    /// The rise and fall of a flyer's model (FlyerBob), none for Tyball, whose prefab asks for none
+    /// (flyerBobMagnitude 0). Paralysed or under Freeze Time it holds still; dead or crouched its model goes
+    /// back to its place.
+    /// </summary>
+    private void UpdateFlyerBob()
+    {
+        if (movementType != EMovementType.Flying || flyerBobMagnitude <= 0.0f || cachedCharacterController == null || cachedCurrentTile == null)
+        {
+            return;
+        }
+
+        flyerBob ??= new FlyerBob(transform, type);
+        bool held = paralyzed || Magic.sMagic.IsSpellActive(Magic.ESpell.FreezeTime);
+        bool bobs = state is not (EState.Initialize or EState.Crouch or EState.Die or EState.Dead or EState.Cleanup);
+        float y = transform.position.y;
+        flyerBob.Update(held ? 0.0f : WorldTime.DeltaTime, bobs, Time.frameCount - flyerBobFrame <= 1,
+            GetFlightLimit(cachedCurrentTile, y) - y, y - FlyerBodyBelow - GetFlightSurfaceY(cachedCurrentTile, y));
     }
 
     private static readonly int[] sideX = { 0, 1, 0, -1 };
@@ -9393,6 +9438,9 @@ public class Critter : UUObject
                             if (t1 == null || t2 == null
                                 || !CanStepBetweenTiles(t, t1, dir1)
                                 || !CanStepBetweenTiles(t, t2, dir2)
+                                // nor past the point of a slanted wall: the solid half of a diagonal tile may end
+                                // right at the corner crossed, and a bat stuck on it (fix 330)
+                                || t1.DirectionBlocked(dir2) || t2.DirectionBlocked(dir1)
                                 || (movementType != EMovementType.Flying && (!CanTraverseTerrain(t1) || !CanTraverseTerrain(t2))))
                             {
                                 continue;
@@ -9493,6 +9541,8 @@ public class Critter : UUObject
         {
             fixScale(gameObject.transform);
         }
+
+        UpdateFlyerBob();
     }
 
     public override bool IsDamageable()

@@ -299,30 +299,13 @@ namespace Game.Scripts.CritterVariants
             Vector3 launch = base.GetProjectileLaunchPosition(estimated);
             if (jaw == null)
             {
-                jaw = FindInModel(transform, "Jaw");
+                jaw = Utils.FindInModel(transform, "Jaw");
             }
             if (jaw != null)
             {
                 launch.y = jaw.position.y;
             }
             return launch;
-        }
-
-        private static Transform FindInModel(Transform parent, string boneName)
-        {
-            foreach (Transform child in parent)
-            {
-                if (child.name == boneName)
-                {
-                    return child;
-                }
-                Transform found = FindInModel(child, boneName);
-                if (found != null)
-                {
-                    return found;
-                }
-            }
-            return null;
         }
 
         protected override void PlayAlertSound()
