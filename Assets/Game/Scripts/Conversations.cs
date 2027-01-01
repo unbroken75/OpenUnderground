@@ -206,7 +206,8 @@ public partial class Conversation
                     val = 1; // ?
                     break;
                 case "npc_level":
-                    val = (short)npc.critterLevel;
+                    // the level of its type: UW.EXE 0x70400 (setup_converse_data, CONVVARS.C)
+                    val = (short)npc.TypeLevel;
                     break;
                 case "npc_power":
                     val = 1; // ?
@@ -379,7 +380,7 @@ public partial class Conversation
                 case "npc_name": // ?
                     break;
                 case "npc_level":
-                    npc.critterLevel = val;
+                    // its type's, never written back (UW.EXE 0x70892, update_converse_data, CONVVARS.C)
                     break;
                 case "npc_power": // ?
                     break;
@@ -1689,11 +1690,11 @@ public partial class Conversation
         new[]{ "safer then", "safer than" },
         new[]{ " the the ", " the " },
         new[]{ "notihg", "nothing" },
-        new[]{ " it as ", " it is as " },
+        new[]{ "if it as ", "if it is as " },
         new[]{ " to forced ", " to be forced " },
         new[]{ " gamy leg", " gammy leg" },
         new[]{ "Its really", "It's really" },
-        new[]{ "I bge ", "I beg" },
+        new[]{ "I bge ", "I beg " },
         new[]{ "acquiantance", "acquaintance" },
         new[]{ "knowledgable", "knowledgeable" },
         new[]{ "amoungst", "amongst" },
@@ -1841,7 +1842,7 @@ public partial class Conversation
                     var = npc.talkedTo.ToString();
                     break;
                 case "npc_level":
-                    var = npc.critterLevel.ToString();
+                    var = npc.TypeLevel.ToString();
                     break;
                 case "game_time":
                     break;
@@ -2029,12 +2030,10 @@ public class Conversations : MonoBehaviour
             runningConversation = sConversations.conversations[conversationIndex];
             if (runningConversation == null)
             {
-                // for generic critters, need to be friendly or mellow
-                if (critter.attitude != Critter.EAttitude.Upset)
-                {
-                    conversationIndex = (int)critter.type + 192;
-                    runningConversation = sConversations.conversations[conversationIndex];
-                }
+                // a generic critter has its kind's, upset ones too: only a hostile one refuses (UW.EXE 0x6e490,
+                // TalkTo, CONVERSE.C), and Critter.TryStartConversation() has asked that
+                conversationIndex = (int)critter.type + 192;
+                runningConversation = sConversations.conversations[conversationIndex];
             }
             else
             {

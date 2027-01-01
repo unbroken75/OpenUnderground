@@ -2,6 +2,8 @@
 
 ## Next release
 
+- What you say has its effect, as in the original: a creature you scare off in a conversation runs away, a troll dared to fight attacks a weak character and flees from a strong one, and the knight of level 4 who says he is going home goes, and has more to say once there. Creatures that are upset with you, but not hostile, talk to you too.
+
 - A skeleton or a green lizardman that chases you runs: they came at the same speed, but on a hurried walk.
 
 - A ledge no longer saves you from what is chasing you. A hostile creature jumps down after you, as in the original: a healthy goblin from as high as a house, a badly wounded one from much less. And many of them, goblins, rats, spiders and trolls too, leap over a pit or a strip of water one tile wide, or up a ledge two steps high, where the original's stop at one.
