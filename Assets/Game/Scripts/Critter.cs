@@ -2319,7 +2319,7 @@ public class Critter : UUObject
         if (doorToForce == null || doorToForce.isOpen || !MayForceDoors
             || (OpensDoor(doorToForce) && WorldTime.Now >= doorHandleAt)
             || (IsWithinMelee(meleeAttackRange) && IsBlowLineClear())
-            || (CanDoProjectileAttack(0.0f) && IsViewToTargetClear()))
+            || (CanDoProjectileAttack(0.0f) && HasViewForShot()))
         {
             SetState(EState.Idle);
             return;
@@ -4238,23 +4238,46 @@ public class Critter : UUObject
 
         if (HasProjectileWeapon || CastsFromRange)
         {
-            // also needs to be close enough and have line of sight to the target
-            if (GetDistanceToTarget() + distanceOffset < 12.0f)
-            {
-                Vector3 startPos = GetProjectileLaunchPosition(true);
-                Vector3 endPos = GetTargetPos();
-                int mask = LayerMasks.EnvironmentAndCeiling;
-                // The whole way to the target: a ray of 10 m stopped short of a wall or a door between
-                // 10 and 12 m, and the creature shot into it.
-                Vector3 toTarget = endPos - startPos;
-                if (!Physics.Raycast(startPos, toTarget, out _, toTarget.magnitude, mask))
-                {
-                    return true;
-                }
-            }
+            // also needs to be close enough, on the floor as in the original (UW.EXE 0x19d4f (crit_magik_attack,
+            // AI.C)), and have line of sight to the target
+            return FloorDistanceToTarget() + distanceOffset < 12.0f
+                   && FindShotPoint(GetProjectileLaunchPosition(true), out _, out _);
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// Where a missile leaving from <paramref name="launch"/> is aimed: the middle of the target's body, or its
+    /// head when an edge between them hides the body (<paramref name="atHead"/>). Whether there is a way to it.
+    /// The original always looks from the top of the one to the top of the other (UW.EXE 0x17671 (line_of_sight,
+    /// PATHFIND.C)); with the body alone a mage under a pillar eight floor steps high had no shot at a player on
+    /// it from anywhere (fix 748). The way to the head has to be as wide as the missile, which would strike the
+    /// edge otherwise; to the body a bare line is enough, as it was, unless <paramref name="wide"/> asks for
+    /// the same width. With no way at all the point is the head: a stone falls in an arc and may pass over the
+    /// edge where a straight line does not.
+    /// </summary>
+    private bool FindShotPoint(Vector3 launch, out Vector3 point, out bool atHead, bool wide = false)
+    {
+        float radius = Projectile.MissileRadius(Slings ? EObjectType.SlingStone : EObjectType.Fireball);
+        Vector3 body = GetTargetPos();
+        Vector3 head = GetTargetTop();
+        bool bodyInView = IsLineClear(launch, body);
+        bool bodyClear = bodyInView && IsLineClear(launch, body, radius);
+        bool headClear = !bodyClear && IsLineClear(launch, head, radius);
+        atHead = headClear || !bodyInView;
+        point = atHead ? head : body;
+        return bodyClear || headClear || (bodyInView && !wide);
+    }
+
+    /// <summary>
+    /// Whether the creature may stop here to shoot: a clear view from body to body (IsViewToTargetClear()), or a
+    /// way as wide as its missile (FindShotPoint()). Under a pillar the edge shuts the first nearly everywhere,
+    /// so it walked past every place with a shot to the pillar's foot, and back (the user, 1 January 2027).
+    /// </summary>
+    private bool HasViewForShot()
+    {
+        return IsViewToTargetClear() || FindShotPoint(GetProjectileLaunchPosition(true), out _, out _, wide: true);
     }
 
     /// <summary>
@@ -5871,9 +5894,9 @@ public class Critter : UUObject
 
     /// <summary>
     /// The nearest tile within <see cref="PlaceSearchSteps"/> steps from which this creature would have
-    /// its shot at the player as HasShotLine() asks it - within 12 m, here with a metre to spare for where
-    /// on the tile it stops, and a clear line from its launch point - and, for a spell, not on a tile
-    /// that forbids magic; null when there is none.
+    /// its shot at the player as HasShotLine() asks it - within 12 m on the floor, here with a metre to spare
+    /// for where on the tile it stops, and a way from its launch point (FindShotPoint()) - and, for a spell,
+    /// not on a tile that forbids magic; null when there is none.
     /// </summary>
     private Tile FindFiringTile()
     {
@@ -5889,7 +5912,6 @@ public class Critter : UUObject
         bool onGround = movementType is EMovementType.Walking or EMovementType.Creeping or EMovementType.Crawling;
         float aboveFloor = onGround ? p.y - GetFeetY() : p.y - here.GetStandingFloorY(p.x, p.z);
         Vector3 target = GetTargetPos();
-        int mask = LayerMasks.EnvironmentAndCeiling;
         foreach (Tile tile in TilesWithinSteps(1, PlaceSearchSteps))
         {
             if (CastsSpellMissile && tile.NoMagic)
@@ -5899,14 +5921,14 @@ public class Critter : UUObject
 
             Vector3 standing = tile.GetCenter();
             standing.y = tile.GetStandingFloorY(standing.x, standing.z) + aboveFloor;
-            if ((target - standing).magnitude >= 11.0f)
+            Vector3 toTarget = target - standing;
+            toTarget.y = 0.0f;
+            if (toTarget.magnitude >= 11.0f)
             {
                 continue;
             }
 
-            Vector3 launch = standing + launchOffset;
-            Vector3 toTarget = target - launch;
-            if (!Physics.Raycast(launch, toTarget, toTarget.magnitude, mask))
+            if (FindShotPoint(standing + launchOffset, out _, out _, wide: true))
             {
                 return tile;
             }
@@ -6228,17 +6250,7 @@ public class Critter : UUObject
     {
         GetBody(out _, out float top);
         Vector3 from = new(transform.position.x, top - 0.05f, transform.position.z);
-        Vector3 to;
-        if (attackTarget != null && attackTarget.hp > 0)
-        {
-            attackTarget.GetBody(out _, out float targetTop);
-            to = new Vector3(attackTarget.transform.position.x, targetTop - 0.05f, attackTarget.transform.position.z);
-        }
-        else
-        {
-            // the eye, which is always in the open: the original's 23 units of body end above the capsule
-            to = PlayerObject.Player.mainCamera!.transform.position;
-        }
+        Vector3 to = GetTargetTop();
         if (IsLineClear(from, to))
         {
             return true;
@@ -6250,12 +6262,36 @@ public class Critter : UUObject
         return IsLineClear(lower, over) && IsLineClear(over, higher);
     }
 
-    /// <summary>Whether nothing of the level crosses the line between two points.</summary>
-    private static bool IsLineClear(Vector3 from, Vector3 to)
+    /// <summary>The top of the one this creature attacks: a creature's head, the player's eye.</summary>
+    private Vector3 GetTargetTop()
+    {
+        if (attackTarget != null && attackTarget.hp > 0)
+        {
+            attackTarget.GetBody(out _, out float targetTop);
+            return new Vector3(attackTarget.transform.position.x, targetTop - 0.05f, attackTarget.transform.position.z);
+        }
+
+        // the eye, which is always in the open: the original's 23 units of body end above the capsule
+        return PlayerObject.Player.mainCamera!.transform.position;
+    }
+
+    /// <summary>
+    /// Whether nothing of the level crosses the line between two points, or, with a <paramref name="radius"/>,
+    /// the way of a sphere that wide.
+    /// </summary>
+    private static bool IsLineClear(Vector3 from, Vector3 to, float radius = 0.0f)
     {
         Vector3 direction = to - from;
         float distance = direction.magnitude;
-        return distance < 0.01f || !Physics.Raycast(from, direction / distance, distance, LayerMasks.EnvironmentAndCeiling);
+        if (distance < 0.01f)
+        {
+            return true;
+        }
+
+        direction /= distance;
+        return radius > 0.0f
+            ? !Physics.SphereCast(from, radius, direction, out _, distance, LayerMasks.EnvironmentAndCeiling)
+            : !Physics.Raycast(from, direction, distance, LayerMasks.EnvironmentAndCeiling);
     }
 
     /// <summary>
@@ -6811,6 +6847,10 @@ public class Critter : UUObject
                             chaseBlocked = true;
                         }
                     }
+                    else if (!reaches && attackTarget == null && !HasViewForShot() && TakeFiringPosition())
+                    {
+                        // Its shot would graze an edge: it goes where the way is wide enough to stop and shoot.
+                    }
                     else if (!reaches && attackTarget != null && path.Count == 0 && !CanDoProjectileAttack(0.0f)
                              && !(IsWithinMelee(meleeAttackRange + meleeAttackHysteresis) && IsBlowLineClear()))
                     {
@@ -7093,7 +7133,7 @@ public class Critter : UUObject
                 {
                     SetState(EState.CombatIdle);
                 }
-                else if (!crossingLava && CanDoProjectileAttack(0.0f) && IsViewToTargetClear())
+                else if (!crossingLava && CanDoProjectileAttack(0.0f) && HasViewForShot())
                 {
                     SetState(EState.ProjectileIdle);
                 }
@@ -7548,7 +7588,7 @@ public class Critter : UUObject
         advanceShotTime = CombatStepPeriod;
 
         if (!MovedSinceLastShot()
-            || IsWithinMelee(MeleeBand) || !HasShotLine(0.0f) || !IsViewToTargetClear())
+            || IsWithinMelee(MeleeBand) || !HasShotLine(0.0f) || !HasViewForShot())
         {
             return;
         }
@@ -7671,7 +7711,7 @@ public class Critter : UUObject
         }
 
         Vector3 startPos = GetProjectileLaunchPosition(false);
-        Vector3 endPos = GetTargetPos();
+        FindShotPoint(startPos, out Vector3 endPos, out _);
         Transform target = attackTarget != null && attackTarget.hp > 0 ? attackTarget.transform : PlayerObject.Player.transform;
         return Projectile.HasRoomToLaunch(projectileType, gameObject, cachedCharacterController.radius, startPos, endPos - startPos,
             Projectile.MissileRadius(projectileType), target);
@@ -7718,14 +7758,15 @@ public class Critter : UUObject
     /// original's odds for a blow in the upper half of a body (UW.EXE 0x2441a (pickloc, COMBAT.C)). The
     /// original's allows too little for the fall (UW.EXE 0x1af71 (compute_trz_or_try_rather, AI.C)) and
     /// comes to the head from near but to the belly and the feet from three tiles on; tried in play, those
-    /// looked too low (the user's choice of 30 December 2026).
+    /// looked too low (the user's choice of 30 December 2026). Always the head when an edge hides the body
+    /// (FindShotPoint()).
     /// </summary>
-    private float GetStoneHeight()
+    private float GetStoneHeight(bool atHead)
     {
         CharacterController body = attackTarget != null && attackTarget.hp > 0
             ? attackTarget.cachedCharacterController
             : PlayerObject.Player.cachedCharacterController;
-        float share = Random.Range(0, 3) == 0 ? 0.47f : Random.Range(0.2f, 0.3f);
+        float share = atHead || Random.Range(0, 3) == 0 ? 0.47f : Random.Range(0.2f, 0.3f);
         return body.transform.TransformPoint(body.center).y + share * body.height;
     }
 
@@ -7765,7 +7806,7 @@ public class Critter : UUObject
             Vector3 startPos = GetProjectileLaunchPosition(false);
             // At the target, the player or the creature it fights: the shot went to the player
             // whatever the target, and a player's ally with a sling or a spell shot him.
-            Vector3 endPos = GetTargetPos();
+            FindShotPoint(startPos, out Vector3 endPos, out bool atHead);
             proj.gameObject.transform.position = startPos;
             LevelLoader.AddToWorld(proj);
             Rigidbody rb = proj.gameObject.GetComponent<Rigidbody>();
@@ -7785,7 +7826,7 @@ public class Critter : UUObject
                     Vector3 vel = endPos - startPos;
                     vel.y = 0.0f;
                     float xzDist = vel.magnitude;
-                    endPos.y = GetStoneHeight();
+                    endPos.y = GetStoneHeight(atHead);
                     vel = projectileSpeed * vel / xzDist;
                     float t = xzDist / projectileSpeed;
                     float g = Physics.gravity.y;

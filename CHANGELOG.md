@@ -2,6 +2,8 @@
 
 ## Next release
 
+- A high pillar or ledge no longer saves you from a mage or a goblin with a sling: they find a place to shoot you from, as in the original, and aim at your head when the edge hides the rest of you.
+
 - You can fish wherever there is water within a tile in front of you, without having to look down at it, from a high bank too. The fish you catch goes into your hand, as in the original, and falls at your feet only when you can carry no more: they were flung about and lost in the water.
 
 - What you throw against a wall or the bank sinks when it slides into the water: it stayed there. The pool by the sluice of level 3 is water like any other, where things sink and fish bite.

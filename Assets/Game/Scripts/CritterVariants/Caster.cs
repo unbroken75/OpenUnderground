@@ -89,7 +89,9 @@ namespace Game.Scripts.CritterVariants
         {
             if (estimate)
             {
-                return transform.position + 0.5f * Vector3.up;
+                // about where the hands are as the spell leaves them, 1.5 to 2 m up; from half a metre a
+                // caster under a pillar had no shot where its hands did
+                return transform.position + 0.8f * cachedCharacterController.height * Vector3.up;
             }
             switch (projectileType)
             {
