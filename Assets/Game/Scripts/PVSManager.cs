@@ -85,7 +85,7 @@ public class PVSManager
         
         // PVS data not found in StreamingAssets - log warning and continue without PVS data
         UnityEngine.Debug.LogWarning($"PVS data for level {levelNumber} not found in StreamingAssets. Visibility checks will be disabled for this level.");
-        pvsBitmaskData = null; // Ensure it's null so visibility checks return false
+        pvsBitmaskData = null; // Ensure it's null so visibility checks return true
     }
 
     #region Public API
@@ -120,7 +120,11 @@ public class PVSManager
     /// </summary>
     public bool IsVisible(Vector2Int from, Tile to)
     {
-        if (pvsBitmaskData != null && pvsBitmaskData.TryGetValue(from, out byte[] visibilityBits))
+        if (pvsBitmaskData == null)
+        {
+            return true; // no table for this level: everything is shown, not hidden
+        }
+        if (pvsBitmaskData.TryGetValue(from, out byte[] visibilityBits))
         {
             int bitIndex = to.y * GRID_DIM + to.x;
             int byteIndex = bitIndex / 8;
@@ -138,6 +142,10 @@ public class PVSManager
     /// </summary>
     public bool IsVisible(Tile to)
     {
+        if (pvsBitmaskData == null)
+        {
+            return true; // no table for this level: everything is shown, not hidden
+        }
         if (_cachedVisibilityBits == null)
         {
             return false;

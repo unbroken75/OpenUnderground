@@ -660,6 +660,20 @@ public class Achievements : MonoBehaviour
         return data != null && data.openedChest[1] && data.openedChest[2] && data.openedChest[4];
     }
 
+    // Conversations of CNV.ARK that no player is asked for: nobody in the levels has the first seven, and the last
+    // is that of two creatures hostile from the start, which talk only under the Ally spell.
+    private static readonly int[] UnheardConversations =
+    {
+        11, // Thorlson
+        26, // Celaven
+        115, // Crazy Bob
+        186, // Folina
+        278, // a mountainman with no name
+        291, // a ghoul with no name
+        295, // a mage with no name
+        297, // a dark ghoul
+    };
+
     private bool CheckAllConversations()
     {
         Conversations conv = Conversations.sConversations;
@@ -668,7 +682,8 @@ public class Achievements : MonoBehaviour
             for (int i = 0; i < conv.conversations.Length; ++i)
             {
                 if (Conversations.sConversations?.conversations[i] != null
-                    && !(PlayerData.sData?.hadConversation[i] ?? false)) 
+                    && !(PlayerData.sData?.hadConversation[i] ?? false)
+                    && System.Array.IndexOf(UnheardConversations, i) < 0)
                 {
                     return false;
                 }

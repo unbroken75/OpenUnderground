@@ -709,6 +709,15 @@ public class FrontEnd : MonoBehaviour
         GUI.DrawTexture(new Rect(0, row.y, Screen.width, row.height), Texture2D.whiteTexture);
         GUI.color = new Color(1f, 1f, 1f, alpha);
         HintBar.Draw(row, scale, buttonLabelStyle, keyLetterStyle, blankKeyTexture, hints);
+        if (!introduction)
+        {
+            // the page's number at the right end of the row, in the letters of the hints
+            GUIStyle number = new GUIStyle(buttonLabelStyle)
+            {
+                fontSize = Mathf.RoundToInt(buttonLabelStyle.fontSize * scale), alignment = TextAnchor.MiddleRight, wordWrap = false
+            };
+            GUI.Label(new Rect(row.x, row.y, Screen.safeArea.xMax - 40f * scale - row.x, row.height), credits.PageText, number);
+        }
         GUI.color = previous;
     }
 

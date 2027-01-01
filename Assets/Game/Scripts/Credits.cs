@@ -442,6 +442,10 @@ public class Credits : MonoBehaviour
     }
 
     private int page;
+
+    /// <summary>"page 3 of 15", for FrontEnd's hints; empty before the first page and after the last.</summary>
+    public string PageText => page >= 0 && page < creds.Length ? $"page {page + 1} of {creds.Length}" : "";
+
     private float pageTime;
     private bool firstPage;
 
