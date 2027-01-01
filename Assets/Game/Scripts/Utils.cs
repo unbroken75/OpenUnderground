@@ -845,13 +845,20 @@ public class Utils
 
     public static void CreateSplats(Vector3 center, float spread, SplatType splatType, int damage)
     {
+        CreateSplats(center, spread, MapSplatTypeToParticleType(splatType), splatType, damage);
+    }
+
+    /// <summary>
+    /// A cloud of splats round a point. <paramref name="splatType"/> is the flat picture shown when the particle has no
+    /// model; it has no green blood and no wood, so the particle is not chosen from it.
+    /// </summary>
+    private static void CreateSplats(Vector3 center, float spread, EParticleType particleType, SplatType splatType, int damage)
+    {
         if (ParticleSpawner.sParticleSpawner == null)
         {
             Debug.LogWarning("ParticleSpawner not initialized, cannot create splats");
             return;
         }
-
-        EParticleType particleType = MapSplatTypeToParticleType(splatType);
 
         Vector3 off = PlayerObject.Player.mainCamera.transform.position - center;
         off.Normalize();
@@ -1215,11 +1222,11 @@ public class Utils
                     left += Random.value < 0.5f ? 1 : 0;
                 }
                 Vector3 armOut = 0.8f * characterController.radius * across;
-                CreateSplats(damageCenter - armOut, spread, fallbackSplatType, left);
-                CreateSplats(damageCenter + armOut, spread, fallbackSplatType, total - left);
+                CreateSplats(damageCenter - armOut, spread, particleType, fallbackSplatType, left);
+                CreateSplats(damageCenter + armOut, spread, particleType, fallbackSplatType, total - left);
                 return;
             }
-            CreateSplats(damageCenter, spread, fallbackSplatType, splats);
+            CreateSplats(damageCenter, spread, particleType, fallbackSplatType, splats);
             return;
         }
 

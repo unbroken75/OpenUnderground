@@ -2,6 +2,8 @@
 
 ## Next release
 
+- A bloodworm always bleeds green: a blow on the middle of its body could draw red blood.
+
 - What you say has its effect, as in the original: a creature you scare off in a conversation runs away, a troll dared to fight attacks a weak character and flees from a strong one, and the knight of level 4 who says he is going home goes, and has more to say once there. Creatures that are upset with you, but not hostile, talk to you too.
 
 - A skeleton or a green lizardman that chases you runs: they came at the same speed, but on a hurried walk.
