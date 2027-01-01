@@ -167,22 +167,21 @@ namespace Game.Scripts.CritterVariants
                     hiddenWeapon = false;
                 }
                 break;
-            case EState.Die:
-                // Hide all weapons when dead to avoid confusion with loot
-                if (weapons != null)
-                {
-                    foreach (GameObject weapon in weapons)
-                    {
-                        if (weapon != null)
-                        {
-                            cachedVisibilityGroup.SetGameObjectState(weapon, false);
-                        }
-                    }
-                }
-                break;
             }
 
             base.SetState(newState);
+
+            if (newState == EState.Die && weapons != null)
+            {
+                // Hide all weapons as death begins, to avoid confusion with loot
+                foreach (GameObject weapon in weapons)
+                {
+                    if (weapon != null)
+                    {
+                        cachedVisibilityGroup.SetGameObjectState(weapon, false);
+                    }
+                }
+            }
         }
 
         public override void PostLoadInitialize(bool restoredFromSave = false)
@@ -231,7 +230,12 @@ namespace Game.Scripts.CritterVariants
                     if (cust.eyes == EGoblinEyes.Green) cust.eyes = EGoblinEyes.Yellow;
                     if (cust.straps == EStraps.Green) cust.straps = EStraps.Brown;
                 }
-                cust.weapon = Random.value < 0.5f ? EGoblinWeapon.Club : EGoblinWeapon.Sword;
+                // The weapon it carries, and drops: a shortsword or a cudgel, in its type's equipment in
+                // OBJECTS.DAT (UW.EXE 0x83821). The draw that chose it is kept, for the teeth below to stay
+                // as they were.
+                _ = Random.value;
+                cust.weapon = stats.Loot.Exists(slot => slot.equipment && slot.type == EObjectType.Shortsword)
+                    ? EGoblinWeapon.Sword : EGoblinWeapon.Club;
                 cust.hasCloak = false;
                 cust.hasExtraLeftTooth = Random.value < 0.5f;
                 cust.hasExtraRightTooth = Random.value < 0.5f;

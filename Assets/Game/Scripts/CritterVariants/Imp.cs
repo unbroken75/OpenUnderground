@@ -21,6 +21,9 @@ namespace Game.Scripts.CritterVariants
         {
             base.PostLoadInitialize(restoredFromSave);
             TintCrackle(electricEffect, MagicArrowColour);
+            // Off until a cast: a copy made by a create object trap starts with every part shown
+            // (PrepareVisibilityAfterTemplateClone()), and a mongbat had the crackle under its feet for good.
+            EffectsEvent(0);
         }
 
         private void EffectsEvent(int active)

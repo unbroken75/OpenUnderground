@@ -1175,7 +1175,7 @@ public class Critter : UUObject
         }
     }
 
-    private ObjectsData.CritterData stats => DataLoader.sDataLoader.objectsData.critterStats[(int)type & 63];
+    protected ObjectsData.CritterData stats => DataLoader.sDataLoader.objectsData.critterStats[(int)type & 63];
 
     /// <summary>The level of the creature's type, 6 for a troll: a conversation's npc_level.</summary>
     public int TypeLevel => stats.TradeLevel;
