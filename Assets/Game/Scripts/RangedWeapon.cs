@@ -463,13 +463,13 @@ public class RangedWeapon : WeaponBase
     /// </summary>
     public override int GetAttackScore()
     {
-        return Skills.GetSkill(ESkill.Missile) + GetAccuracyEnchantment() - Needs.FatigueMalus;
+        return Mathf.Max(Skills.GetSkill(ESkill.Missile) + GetAccuracyEnchantment() - Needs.Malus, 0);
     }
 
     public override int GetKnownAttackScore()
     {
-        return Skills.GetSkill(ESkill.Missile) - Needs.FatigueMalus
-               + (loreResult == Skills.ESkillTestResult.CriticalSuccess ? GetAccuracyEnchantment() : 0);
+        return Mathf.Max(Skills.GetSkill(ESkill.Missile) - Needs.Malus
+               + (loreResult == Skills.ESkillTestResult.CriticalSuccess ? GetAccuracyEnchantment() : 0), 0);
     }
 
     /// <summary>

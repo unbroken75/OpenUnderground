@@ -284,7 +284,9 @@ public class Food : UUObject
             }
             
             // it's alcohol...
-            PlayerData.sData.drunkenness += foodValue;
+            // at most 63, as in the original, and gone a point every eight minutes (PlayerObject.Update())
+            PlayerData.sData.drunkenness = Mathf.Min(PlayerData.sData.drunkenness + foodValue, 63);
+            PlayerObject.Player.GetComponent<PlayerEffectsController>().ShowDrunk();
 
             Skills.ESkillTestResult result = Skills.GetResult(PlayerData.sData.strength, PlayerData.sData.drunkenness);
 

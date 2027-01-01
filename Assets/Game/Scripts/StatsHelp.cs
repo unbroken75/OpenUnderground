@@ -234,6 +234,10 @@ public static class StatsHelp
                 + (Needs.Enabled
                     ? "\n\nHunger left too long wears your Vitality away and can kill you; tiredness makes you worse at "
                       + "striking, at defending and at sprinting."
+                    : "")
+                // ours, with the option Drunken fighting
+                + (PlayerInput.DrunkenFighting
+                    ? (Needs.Enabled ? " " : "\n\n") + "Being drunk makes you worse at striking and at defending, and wears off in hours."
                     : "");
             break;
         // Skill points: p. 20, whole sentences in its order but for "Skill increases", the manual's "Such increases" after its

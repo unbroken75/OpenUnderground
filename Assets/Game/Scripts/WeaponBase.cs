@@ -1288,14 +1288,14 @@ public class WeaponBase : UUObject
         {
             hitChance += 7;
         }
-        // a tired player strikes worse (Needs, ours)
-        hitChance -= Needs.FatigueMalus;
+        // a tired or a drunk player strikes worse (Needs, ours)
+        hitChance -= Needs.Malus;
         if (!(asKnown && loreResult != Skills.ESkillTestResult.CriticalSuccess))
         {
             hitChance += GetAccuracyEnchantment();
         }
 
-        return hitChance;
+        return Mathf.Max(hitChance, 0);
     }
 
     /// <summary>

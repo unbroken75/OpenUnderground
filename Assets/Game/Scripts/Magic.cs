@@ -6201,7 +6201,48 @@ public class Magic : MonoBehaviour
         return grey;
     }
 
-    private void DrawFlask(int x, int flaskY, int type, int numSegs, float bubbles, bool grey = false)
+    // The vitality flask of a drunk, the colour of wine lees, and of one both drunk and poisoned, a dark olive: the
+    // colour halfway between it and the poisoned flask's green, #50B438, at seven tenths. Ours, the user's choice of 1
+    // January 2027.
+    private static readonly Color DrunkFlask = new Color32(0x7A, 0x1F, 0x50, 255);
+    private static readonly Color DrunkAndPoisonedFlask = new Color32(0x47, 0x4A, 0x30, 255);
+
+    // the red most of the vitality flask's liquid is drawn in, #C12922
+    private const float FlaskRed = 193.0f / 255.0f;
+
+    private readonly Dictionary<Color, Dictionary<Texture2D, Texture2D>> dyedTextures = new();
+
+    /// <summary>A copy of a picture of the red flask in another colour, made once: as light and dark as the red, its alpha kept.</summary>
+    private Texture2D Dyed(Texture2D tex, Color dye)
+    {
+        if (!dyedTextures.TryGetValue(dye, out Dictionary<Texture2D, Texture2D> copies))
+        {
+            copies = new Dictionary<Texture2D, Texture2D>();
+            dyedTextures.Add(dye, copies);
+        }
+
+        if (!copies.TryGetValue(tex, out Texture2D dyed))
+        {
+            Color[] pix = tex.GetPixels();
+            for (int i = 0; i < pix.Length; ++i)
+            {
+                float a = pix[i].a;
+                pix[i] = pix[i].maxColorComponent / FlaskRed * dye;
+                pix[i].a = a;
+            }
+            dyed = new Texture2D(tex.width, tex.height)
+            {
+                filterMode = FilterMode.Point,
+                wrapMode = TextureWrapMode.Clamp
+            };
+            dyed.SetPixels(pix);
+            dyed.Apply();
+            copies.Add(tex, dyed);
+        }
+        return dyed;
+    }
+
+    private void DrawFlask(int x, int flaskY, int type, int numSegs, float bubbles, bool grey = false, Color? dye = null)
     {
         // draw flask
         int y = flaskY;
@@ -6217,6 +6258,10 @@ public class Magic : MonoBehaviour
                 if (grey)
                 {
                     tex = Grey(tex);
+                }
+                else if (dye != null)
+                {
+                    tex = Dyed(tex, dye.Value);
                 }
                 DrawTex(x, y, 3 * tex.width, 3 * tex.height, tex);
                 if (i < numSegs - 1)
@@ -6254,7 +6299,7 @@ public class Magic : MonoBehaviour
                     bubbleMap.Add(key, maskedBubbleTex);
                 }
 
-                Texture2D bubble = grey ? Grey(maskedBubbleTex) : maskedBubbleTex;
+                Texture2D bubble = grey ? Grey(maskedBubbleTex) : dye != null ? Dyed(maskedBubbleTex, dye.Value) : maskedBubbleTex;
                 DrawTex(x, y, 3 * bubble.width, 3 * bubble.height, bubble);
             }
 #endif
@@ -6709,9 +6754,12 @@ public class Magic : MonoBehaviour
             DrawRuneShelf(HudRowX, UiScale.Height - HudRowFromBottom);
 
             int numSegs = PlayerData.sData.vitality > 0 ? FlaskSegments(PlayerData.sData.hp, PlayerData.sData.vitality) : 13;
-            int type = PlayerData.sData.poison > 0 ? 2 : 0;
+            bool poisoned = PlayerData.sData.poison > 0;
+            bool drunk = PlayerData.sData.drunkenness > 0;
+            int type = poisoned && !drunk ? 2 : 0;
+            Color? dye = drunk ? poisoned ? DrunkAndPoisonedFlask : DrunkFlask : null;
             float vitalityX = Mathf.RoundToInt(UiScale.Width - PlayerPanelState.PanelMargin - FlaskWidth);
-            DrawFlask((int)vitalityX, flaskY, type, numSegs, vitalityBubbleTime);
+            DrawFlask((int)vitalityX, flaskY, type, numSegs, vitalityBubbleTime, dye: dye);
 
             // A click on a flask, with either button, prints its points, as in the original (UW.EXE 0x261ff
             // (flask_info, INTERACT.C)); its chain, which flips the inventory to the statistics, is not here.

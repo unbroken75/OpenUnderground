@@ -87,6 +87,17 @@ public static class Needs
     }
 
     /// <summary>
+    /// What the alcohol in the blood takes off the player's attack score and defence: a third of it, rounded up, so 1
+    /// after an ale, 3 after a port, 21 at the most. Ours, the user's choice of 1 January 2027, because a drunk man is
+    /// not precise, behind the option Drunken fighting; the damage of his blows does not change. In the original drink
+    /// never reaches a fight.
+    /// </summary>
+    public static int DrinkMalus => PlayerData.sData == null || !PlayerInput.DrunkenFighting ? 0 : (PlayerData.sData.drunkenness + 2) / 3;
+
+    /// <summary>What tiredness and drink together take off the attack score and the defence, neither of which goes under 0.</summary>
+    public static int Malus => FatigueMalus + DrinkMalus;
+
+    /// <summary>
     /// The share of the sprint's gauge a tired player can still fill: three quarters drowsy, half very tired, a
     /// quarter fatigued. Whole when the sprint is off, where the gauge only serves an overloaded walk.
     /// </summary>

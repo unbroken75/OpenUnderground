@@ -2,6 +2,8 @@
 
 ## Next release
 
+- Drink lasts for hours, as in the original, and adds up: three or four ports in an evening can put you to sleep on the spot. While there is alcohol in your blood you strike and defend worse (the new option Drunken fighting, on by default), and now and then your sight blurs and sways for a few seconds, more often the more you have drunk; the Vitality flask turns the colour of wine, and the statistics say how drunk you are.
+
 - An arrow, a stone or anything you throw works the button or the pull chain it hits, as in the original, and so does a creature's missile. Levers and switches still want a hand.
 
 - The platforms on the way to the grave of level 1 stand as high as their levers say, as in the original: they ignored them, and stood one step too low.

@@ -271,6 +271,9 @@ public static class Sleeping
             Messages.Add(1, 243);
         }
 
+        // one who wakes with alcohol still in his blood sees it at once
+        PlayerObject.Player.GetComponent<PlayerEffectsController>().ShowDrunk();
+
         while (PlayerObject.Player.fade > 0.0f)
         {
             PlayerObject.Player.fade -= Time.unscaledDeltaTime;

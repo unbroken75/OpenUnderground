@@ -428,6 +428,9 @@ public class StatsPanel : MonoBehaviour
     // 50-62, palette 0 with the remake's gamma), #50B438
     private const string PoisonColour = "50B438";
 
+    // the wine of the vitality flask while drunk (Magic.DrunkFlask), darker, the user's pick in play
+    private const string DrunkColour = "5B1038";
+
     private static string Bold(string text)
     {
         return "<b>" + text + "</b>";
@@ -517,12 +520,22 @@ public class StatsPanel : MonoBehaviour
                 status += "\n<color=#" + PoisonColour + ">" + HudInfo.Poisoned(Bold) + "</color>";
             }
 
+            if (PlayerData.sData.drunkenness > 0)
+            {
+                status += "\n<color=#" + DrunkColour + ">" + HudInfo.Drunk(Bold) + "</color>";
+            }
+
             status = status.Replace("imprisonment", "captivity");
 
             // Size 20 and 365 wide keep the longest case - an uncountable day, a long time of day
             // and the poison - to seven lines, above the skills.
             style.fontSize = 20;
             style.fontStyle = FontStyle.Normal;
+            if (style.CalcHeight(new GUIContent(status), 365) > 177)
+            {
+                // an eighth line: that longest case, and drunk as well
+                style.fontSize = 17;
+            }
             GUI.Label(UiScale.R(invPosition + 30, top + 200, 365, 177), status, UiScale.Style(style));
             style.richText = false;
 

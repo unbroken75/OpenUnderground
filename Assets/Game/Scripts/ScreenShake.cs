@@ -30,6 +30,32 @@ public class ScreenShake : MonoBehaviour
         currentRoll = 0.0f; // Start from zero roll
     }
 
+    // A drunk's sway: the view rolls slowly from side to side, growing and dying away.
+    private const float SwayDegrees = 6.0f;
+    private const float SwayPeriod = 2.5f;
+    private float swayStrength;
+    private float swaySeconds;
+    private float swayTime;
+
+    /// <summary>Sways the view for some seconds, at <paramref name="strength"/> 1 up to SwayDegrees to each side.</summary>
+    public void Sway(float strength, float seconds)
+    {
+        swayStrength = strength;
+        swaySeconds = seconds;
+        swayTime = 0.0f;
+    }
+
+    private float SwayRoll()
+    {
+        if (swayTime >= swaySeconds)
+        {
+            return 0.0f;
+        }
+
+        swayTime += Time.deltaTime;
+        return swayStrength * SwayDegrees * Mathf.Sin(Mathf.PI * Mathf.Min(swayTime / swaySeconds, 1.0f)) * Mathf.Sin(2.0f * Mathf.PI * swayTime / SwayPeriod);
+    }
+
     private void Update()
     {
         // With the clock stopped - the game menu, the map, a conversation - the view is level, not held
@@ -40,6 +66,7 @@ public class ScreenShake : MonoBehaviour
             return;
         }
 
+        float sway = SwayRoll();
         if (shakeTimer > 0)
         {
             // Update target roll at the specified frequency
@@ -52,13 +79,13 @@ public class ScreenShake : MonoBehaviour
             // Smoothly interpolate towards the target roll
             currentRoll = Mathf.Lerp(currentRoll, targetRoll, Time.deltaTime * shakeFrequency * 2.0f); // Adjust the 2f for speed
 
-            transform.localRotation = Quaternion.Euler(0.0f, 0.0f, currentRoll);
+            transform.localRotation = Quaternion.Euler(0.0f, 0.0f, currentRoll + sway);
 
             shakeTimer -= Time.deltaTime;
         }
         else
         {
-            transform.localRotation = Quaternion.identity;
+            transform.localRotation = Quaternion.Euler(0.0f, 0.0f, sway);
             currentRoll = 0; // Reset roll for next shake
         }
     }

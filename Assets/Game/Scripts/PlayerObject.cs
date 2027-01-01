@@ -231,10 +231,11 @@ public class PlayerObject : MonoBehaviour
 
     private int GetDefence(bool asKnown)
     {
-        // a tired player defends worse (Needs, ours)
-        int defenceScore = Skills.GetSkill(ESkill.Defense) - Needs.FatigueMalus;
+        // a tired or a drunk player defends worse (Needs, ours)
+        int defenceScore = Skills.GetSkill(ESkill.Defense) - Needs.Malus;
         Weapon weapon = Inventory.sInv.invSlotContents[(int)(PlayerData.sData.leftHanded ? EInvSlot.LeftHand : EInvSlot.RightHand)] as Weapon;
         defenceScore += Skills.GetSkill(weapon != null ? weapon.skill : ESkill.Unarmed) / 2;
+        defenceScore = Mathf.Max(defenceScore, 0);
 
         if (asKnown)
         {
@@ -503,7 +504,7 @@ public class PlayerObject : MonoBehaviour
             blowNoiseTime -= Time.deltaTime;
         }
 
-        if (isInWater || touchingLava || flying || blowNoiseTime > 0.0f || PlayerData.sData.drunkenness > 0)
+        if (isInWater || touchingLava || flying || blowNoiseTime > 0.0f || PlayerEffectsController.DrunkShows)
         {
             n += 4;
         }
@@ -2273,28 +2274,18 @@ public class PlayerObject : MonoBehaviour
                 poisonClock.Reset();
             }
 
-            if (PlayerData.sData.drunkenness > 0)
-            {
-                // Drunkenness wears off over time
-                timeToDecrementDrunkenness -= Time.deltaTime;
-                if (timeToDecrementDrunkenness <= 0.0f)
-                {
-                    --PlayerData.sData.drunkenness;
-                    // Reset the timer for the next point to wear off
-                    timeToDecrementDrunkenness += Random.Range(2.0f, 5.0f);
-                }
-            }
-
             AdvanceNeeds(Time.deltaTime);
             UpdateNeeds();
 
             // What the next meal heals grows by one every 24 world ticks awake, eight minutes, up to 255
-            // (UW.EXE 0x2acbd, duration_check, PLAYTIME.C); a sleep skips the hours without it.
+            // (UW.EXE 0x2acbd, duration_check, PLAYTIME.C); a sleep skips the hours without it. The alcohol in the
+            // blood loses a point at the same tick.
             timeToNextFoodHeal -= Time.deltaTime;
             if (timeToNextFoodHeal < 0.0f)
             {
                 timeToNextFoodHeal += FoodHealSeconds;
                 PlayerData.sData.foodHeal = Mathf.Min(PlayerData.sData.foodHeal + 1, 255);
+                PlayerData.sData.drunkenness = Mathf.Max(PlayerData.sData.drunkenness - 1, 0);
             }
 
             // Drowning runs from the world tick, whose pace does not depend on when the player went in.
@@ -2457,7 +2448,6 @@ public class PlayerObject : MonoBehaviour
     }
 
     private readonly PoisonClock poisonClock = new PoisonClock();
-    private float timeToDecrementDrunkenness;
 
     private float timeToNextLavaDamage;
     private float timeToNextVoidDamage;

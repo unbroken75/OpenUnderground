@@ -184,6 +184,11 @@ public static class PlayerInput
     /// </summary>
     public static bool HungerAndFatigue => PlayerPrefs.GetInt(HungerAndFatigueKey, 1) == 1;
 
+    public const string DrunkenFightingKey = "Options_DrunkenFighting";
+
+    /// <summary>Whether drink lowers the attack and the defence (Needs.DrinkMalus); on unless the player turns it off.</summary>
+    public static bool DrunkenFighting => PlayerPrefs.GetInt(DrunkenFightingKey, 1) == 1;
+
     /// <summary>
     /// Whether a pile of debris may hide a few items that a Search roll finds. On unless the player
     /// turns it off. Off, debris holds nothing, as in the original.

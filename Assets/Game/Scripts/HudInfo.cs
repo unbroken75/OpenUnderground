@@ -79,6 +79,16 @@ public static class HudInfo
         return S(91) + emphasis(S(84 + Mathf.Clamp((poison - 1) / 3, 0, 4))) + S(92).TrimEnd('\n');
     }
 
+    /// <summary>
+    /// "You are mildly drunk.", for the statistics panel: the poison's five adverbs over the alcohol in the blood, 1 to
+    /// 63, a fifth each. Empty when he is sober. Ours, the user's choice of 1 January 2027: the original says it nowhere.
+    /// </summary>
+    public static string Drunk(Func<string, string> emphasis)
+    {
+        int alcohol = PlayerData.sData.drunkenness;
+        return alcohol <= 0 ? "" : S(91) + emphasis(S(84 + Mathf.Clamp((alcohol - 1) * 5 / 63, 0, 4))) + " drunk.";
+    }
+
     /// <summary>The vitality flask's line, "Your current vitality is 20 out of 30", after the poison's when poisoned (flask_info).</summary>
     public static string Vitality()
     {

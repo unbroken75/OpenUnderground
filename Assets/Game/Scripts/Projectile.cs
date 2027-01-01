@@ -828,7 +828,8 @@ public class Projectile : UUObject
 
         int missile = Skills.GetSkill(ESkill.Missile);
         int scale = MissileScaleUntrained + MissileScalePerPoint * missile;
-        switch (Skills.GetResult(missile + launcherAccuracy, MissileRollDifficulty))
+        // the score the panel shows (RangedWeapon.GetAttackScore())
+        switch (Skills.GetResult(Mathf.Max(missile + launcherAccuracy - Needs.Malus, 0), MissileRollDifficulty))
         {
         case Skills.ESkillTestResult.CriticalFailure:
             scale += MissileScaleCriticalFailure;

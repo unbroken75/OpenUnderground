@@ -56,7 +56,7 @@ public class Inventory : MonoBehaviour
     // carryStyle is centred. The two ratings are drawn flush to their own side instead, the
     // defence against the left edge of the shield slot and the armour against the right.
     private GUIStyle ratingLeftStyle;
-    // the attack score and the defence in the overloaded weight's red while tiredness lowers them (Needs.FatigueMalus)
+    // the attack score and the defence in the overloaded weight's red while tiredness or drink lowers them (Needs.Malus)
     private GUIStyle ratingLeftHinderedStyle;
     private GUIStyle ratingRightStyle;
 
@@ -7512,7 +7512,7 @@ public class Inventory : MonoBehaviour
                 float x = UiScale.Width - invPosition + 3 * invSlots[(int)shieldHandSlot].cx;
                 float y = PanelTop + 3.6f * invSlots[(int)shieldHandSlot].cy;
 
-                DrawRatingPair(x, y + 40, PlayerObject.Player.GetKnownDefence(), GetKnownArmourScore(), Needs.FatigueMalus > 0);
+                DrawRatingPair(x, y + 40, PlayerObject.Player.GetKnownDefence(), GetKnownArmourScore(), Needs.Malus > 0);
             }
             {
                 // And two on the weapon hand, for the same reason: what gets the blow there and
@@ -7532,7 +7532,7 @@ public class Inventory : MonoBehaviour
 
                 DrawRatingPair(x, y + 40,
                     weapon != null ? weapon.GetKnownAttackScore() : 0,
-                    weapon != null ? weapon.GetKnownMaxDamage() : 0, Needs.FatigueMalus > 0);
+                    weapon != null ? weapon.GetKnownMaxDamage() : 0, Needs.Malus > 0);
             }
 
             // cursor: mouse/kb scheme follows pointer (drop target); gamepad uses index / equipSlot

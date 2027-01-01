@@ -39,6 +39,19 @@ public class PlayerEffectsController : MonoBehaviour
     private DrunkEffect drunkEffect;
     private DruggedEffect druggedEffect;
 
+    // Drink shows for a few seconds, and again and again as long as there is alcohol in the blood, so that the player
+    // knows he is still drunk: the blur and the sway, stronger and closer together the more he has drunk, from every
+    // two minutes at 1 point of alcohol to every twenty seconds at 63. Ours, the user's
+    // choice of 1 January 2027: the alcohol lasts for hours, as in the original, which sways the view for a few
+    // frames after a bad roll and shows nothing else.
+    private const float DrunkShowSeconds = 5.0f;
+    private static float DrunkAgainSeconds => Mathf.Lerp(120.0f, 20.0f, (PlayerData.sData.drunkenness - 1) / 62.0f);
+    private float drunkShowLeft;
+    private float drunkAgainIn;
+
+    /// <summary>Whether the blur and the sway of drink are showing; the player is noisier meanwhile (PlayerObject.UpdateNoise()).</summary>
+    public static bool DrunkShows { get; private set; }
+
     private float currentDrunkIntensity = 0f;
     private float drunkInterpolationSpeed;
 
@@ -67,22 +80,44 @@ public class PlayerEffectsController : MonoBehaviour
         HandleDruggedEffect(); 
     }
 
+    // How strongly drink shows, 0 to 1: whole from 30 points of alcohol, and never so little that it is not seen.
+    private static float DrunkStrength => Mathf.Clamp(PlayerData.sData.drunkenness / 30f, 0.25f, 1.0f);
+
+    /// <summary>Shows the blur and the sway of drink now, if there is alcohol in the blood, and sets when they come back.</summary>
+    public void ShowDrunk()
+    {
+        drunkAgainIn = DrunkAgainSeconds;
+        if (PlayerData.sData.drunkenness > 0)
+        {
+            drunkShowLeft = DrunkShowSeconds;
+            GetComponentInChildren<ScreenShake>().Sway(DrunkStrength, DrunkShowSeconds);
+        }
+    }
+
     private void HandleDrunkEffect()
     {
-        if (drunkEffect == null) return;
-        bool isDrunk = PlayerData.sData.drunkenness > 0;
-        drunkEffect.enabled.value = isDrunk;
-        if (isDrunk)
+        if (PlayerData.sData == null) return;
+
+        if (PlayerData.sData.drunkenness <= 0)
         {
-            float targetDrunkIntensity = PlayerData.sData.drunkenness / 30f;
-            currentDrunkIntensity = Mathf.MoveTowards(currentDrunkIntensity, targetDrunkIntensity, drunkInterpolationSpeed * Time.deltaTime);
-            drunkEffect.masterIntensity.value = currentDrunkIntensity;
+            drunkShowLeft = 0.0f;
+            drunkAgainIn = DrunkAgainSeconds;
         }
         else
         {
-            currentDrunkIntensity = 0f;
-            drunkEffect.masterIntensity.value = 0f;
+            drunkShowLeft -= Time.deltaTime;
+            drunkAgainIn -= Time.deltaTime;
+            if (drunkAgainIn <= 0.0f)
+            {
+                ShowDrunk();
+            }
         }
+        DrunkShows = drunkShowLeft > 0.0f;
+
+        if (drunkEffect == null) return;
+        currentDrunkIntensity = Mathf.MoveTowards(currentDrunkIntensity, DrunkShows ? DrunkStrength : 0f, drunkInterpolationSpeed * Time.deltaTime);
+        drunkEffect.enabled.value = currentDrunkIntensity > 0f;
+        drunkEffect.masterIntensity.value = currentDrunkIntensity;
     }
 
     private void HandleDruggedEffect()
