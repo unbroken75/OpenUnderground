@@ -1177,6 +1177,9 @@ public class Critter : UUObject
 
     private ObjectsData.CritterData stats => DataLoader.sDataLoader.objectsData.critterStats[(int)type & 63];
 
+    /// <summary>The level of the creature's type, 6 for a troll: a conversation's npc_level.</summary>
+    public int TypeLevel => stats.TradeLevel;
+
     /// <summary>
     /// Attack charge scale from the original executable, sixteen entries at 0x5619:0000 in UW1
     /// and 0x609e:0000 in UW2. The creature builds charge while it winds up and the strike
@@ -1271,9 +1274,10 @@ public class Critter : UUObject
     /// Rodrick), except for a free wanderer, goal 2, which has no home in the original - no leash in a
     /// chase (UW.EXE 0x19541 asks only of a creature whose saved goal is 4) and none at rest (0x1928f is
     /// goals 4 and 8) - and here goes anywhere on the level. The user's choice, 11 October 2026. A
-    /// fleeing creature's paths go anywhere too, so that the range does not corner it (RunAway()).
+    /// fleeing creature's paths go anywhere too, so that the range does not corner it (RunAway()), and so do
+    /// those of one going home, goal 1: a conversation may give it a home far from where it stands.
     /// </summary>
-    private int pathRange => goal == EGoal.Wander2 || fleePathing ? 64 : range;
+    private int pathRange => goal is EGoal.Wander2 or EGoal.GoTo || fleePathing ? 64 : range;
 
     // Whether the creature stands farther from home than homeZone.
     private bool OutsideHomeZone()
@@ -6846,6 +6850,19 @@ public class Critter : UUObject
                             RunHome();
                         }
                     }
+                    else if (goal == EGoal.GoTo)
+                    {
+                        // Sent home: it walks there, and on its tile it strolls about it (UW.EXE 0x18441,
+                        // crit_head_for_loc, PATHFIND.C: goal 1 becomes 8).
+                        if (TileOf(transform.position) == new Vector2Int(xhome, yhome))
+                        {
+                            goal = EGoal.Wander8;
+                        }
+                        else
+                        {
+                            WalkBackToPost();
+                        }
+                    }
                     else if (HoldsPost())
                     {
                         if (returnToPost)
@@ -7023,6 +7040,11 @@ public class Critter : UUObject
                 if (Conversations.runningConversation == null)
                 {
                     SetState(EState.Idle);
+                    // The conversation has scared it off: goal 6, the flight (UW.EXE 0x1b8fa, critter_mv, AI.C).
+                    if (goal == EGoal.FleeTarget && gtarg == 1)
+                    {
+                        StartFlight();
+                    }
                 }
                 }
                 break;
@@ -12404,7 +12426,8 @@ public class Critter : UUObject
     /// A creature that holds a post, its confusion over: it walks back to its home tile, where every such
     /// creature of the nine levels is placed, and turns the way it was placed. Ours: the original's Confusion
     /// gives it goal 2 for good (UW.EXE 0x34d13, sp_confusion, SPELLS.C), so it wanders until struck and its
-    /// post is lost; the user's choice of 5 December 2026. With no way back it stays where it is.
+    /// post is lost; the user's choice of 5 December 2026. With no way back it stays where it is. One that a
+    /// conversation sends home, goal 1, walks there by it too.
     /// </summary>
     private void WalkBackToPost()
     {

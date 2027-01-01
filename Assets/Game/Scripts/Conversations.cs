@@ -51,6 +51,7 @@ public partial class Conversation
         code = stream.GetShortArray(numInstructions);
         ApplyConversation139JmpFix();
         ApplyConversation3GiftFix();
+        ApplyWaitOverFix();
 
 #if UNITY_EDITOR && false
         disassemble.AppendLine($"StringBlock {stringBlock}");
@@ -117,6 +118,27 @@ public partial class Conversation
         if (code[1053] == (short)EOp.Call && code[1054] == 1580)
         {
             code[1054] = 1356;
+        }
+    }
+
+    /// <summary>
+    /// The wait of Shak's repair (conv 2), Marrowsuck's work (6), Anjor's (161) and Zak's next trade (28): a bug of the
+    /// original's script. It is over when the days gone by are at least the days to wait, and the minutes past them at
+    /// least the minutes to wait: days later, for the first hour after the time of day the piece was left, Shak is
+    /// still not ready. Ours, the user's choice of 1 January 2027: over with more days gone by than those to wait, or
+    /// with the minutes. All four wait 0 days, so the minutes alone decide on the same day, as before.
+    /// </summary>
+    private void ApplyWaitOverFix()
+    {
+        if (conversationIndex is not (2 or 6 or 28 or 161) || code == null || code.Length <= 370)
+        {
+            return;
+        }
+
+        if (code[355] == (short)EOp.TestGreaterEqual && code[369] == (short)EOp.TestGreaterEqual && code[370] == (short)EOp.And)
+        {
+            code[355] = (short)EOp.TestGreater;
+            code[370] = (short)EOp.Or;
         }
     }
 
@@ -206,7 +228,8 @@ public partial class Conversation
                     val = 1; // ?
                     break;
                 case "npc_level":
-                    val = (short)npc.critterLevel;
+                    // the level of its type: UW.EXE 0x70400 (setup_converse_data, CONVVARS.C)
+                    val = (short)npc.TypeLevel;
                     break;
                 case "npc_power":
                     val = 1; // ?
@@ -379,7 +402,7 @@ public partial class Conversation
                 case "npc_name": // ?
                     break;
                 case "npc_level":
-                    npc.critterLevel = val;
+                    // its type's, never written back (UW.EXE 0x70892, update_converse_data, CONVVARS.C)
                     break;
                 case "npc_power": // ?
                     break;
@@ -1689,11 +1712,11 @@ public partial class Conversation
         new[]{ "safer then", "safer than" },
         new[]{ " the the ", " the " },
         new[]{ "notihg", "nothing" },
-        new[]{ " it as ", " it is as " },
+        new[]{ "if it as ", "if it is as " },
         new[]{ " to forced ", " to be forced " },
         new[]{ " gamy leg", " gammy leg" },
         new[]{ "Its really", "It's really" },
-        new[]{ "I bge ", "I beg" },
+        new[]{ "I bge ", "I beg " },
         new[]{ "acquiantance", "acquaintance" },
         new[]{ "knowledgable", "knowledgeable" },
         new[]{ "amoungst", "amongst" },
@@ -1841,7 +1864,7 @@ public partial class Conversation
                     var = npc.talkedTo.ToString();
                     break;
                 case "npc_level":
-                    var = npc.critterLevel.ToString();
+                    var = npc.TypeLevel.ToString();
                     break;
                 case "game_time":
                     break;
@@ -2029,12 +2052,10 @@ public class Conversations : MonoBehaviour
             runningConversation = sConversations.conversations[conversationIndex];
             if (runningConversation == null)
             {
-                // for generic critters, need to be friendly or mellow
-                if (critter.attitude != Critter.EAttitude.Upset)
-                {
-                    conversationIndex = (int)critter.type + 192;
-                    runningConversation = sConversations.conversations[conversationIndex];
-                }
+                // a generic critter has its kind's, upset ones too: only a hostile one refuses (UW.EXE 0x6e490,
+                // TalkTo, CONVERSE.C), and Critter.TryStartConversation() has asked that
+                conversationIndex = (int)critter.type + 192;
+                runningConversation = sConversations.conversations[conversationIndex];
             }
             else
             {
