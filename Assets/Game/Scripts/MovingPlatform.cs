@@ -161,20 +161,6 @@ public class MovingPlatform : LevelObject
         }
     }
 
-    // To get to garamon's gravestone on level 1
-    public void Advance()
-    {
-        CheckSet();
-
-        if (++h > 8)
-        {
-            h = 1;
-        }
-
-        SyncMapHeight();
-        moving = true;
-    }
-
     // For the bullfrog puzzle on level 4
     public void Move(int dir)
     {
@@ -185,7 +171,7 @@ public class MovingPlatform : LevelObject
         moving = true;
     }
 
-    // for some random stuff
+    // for some random stuff, and to get to garamon's gravestone on level 1
     public void SetHeight(int targetHeight)
     {
         CheckSet();

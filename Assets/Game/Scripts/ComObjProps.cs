@@ -80,6 +80,11 @@ public class ComObjProps
    /// original's look tests before describing one by its own text (UW.EXE 0x7c6d3 (talisman_desc, LOOK.C)).
    /// </summary>
    public bool isTalisman => ((otherFlags >> 1) & 15) == 10;
+   /// <summary>
+   /// Whether a missile or a thrown object that meets it uses it: bit 1 of byte 6 (UW.EXE 0x2b383 (do_objhit,
+   /// OBJPHYS.C)). Among the wall controls the buttons and the pull chains have it, the levers and the switches not.
+   /// </summary>
+   public bool usedByMissiles => (qualityClass & 2) != 0;
    public bool stackable => (flags & (1 << 6)) == 0;
    public bool floats => (unknown >> 2) == 15;
    public bool canBeSummoned => (unknown & (1 << 2)) == 0;

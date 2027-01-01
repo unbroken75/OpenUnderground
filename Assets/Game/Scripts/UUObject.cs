@@ -1967,6 +1967,29 @@ public class UUObject : LevelObject
         putBacks = 0;
         watchStillSeconds = 0.0f;
         watchedFrame = Time.frameCount;
+        workedSwitch = false;
+    }
+
+    // This flight has worked a button or a pull chain.
+    [System.NonSerialized] private bool workedSwitch;
+
+    /// <summary>
+    /// A missile or a thrown object has met something: a button or a pull chain is worked by it, whoever shot it, a
+    /// lever or a switch is not (ComObjProps.usedByMissiles). Once a flight, ours: a bounce would work it again.
+    /// </summary>
+    protected void TryWorkSwitch(Collider met)
+    {
+        if (workedSwitch)
+        {
+            return;
+        }
+
+        SwitchBase control = met.GetComponentInParent<SwitchBase>();
+        if (control != null && DataLoader.sDataLoader.comObjProps[(int)control.type].usedByMissiles)
+        {
+            workedSwitch = true;
+            control.TryInteract(null, null, EAction.Use);
+        }
     }
 
     private void WatchFlight()
@@ -2577,6 +2600,11 @@ public class UUObject : LevelObject
     public virtual void OnCollisionEnter(Collision collision)
     {
         bool floating = false;
+
+        if (watchFlight)
+        {
+            TryWorkSwitch(collision.collider);
+        }
 
         ContactPoint c = collision.GetContact(0);
         Tile t = LevelLoader.GetClosestTile(c.point);

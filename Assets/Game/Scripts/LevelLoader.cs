@@ -697,6 +697,7 @@ public class LevelLoader : MonoBehaviour
             DynamicLights.CreateWallLights();
             // after Armageddon every arrival empties the level (UW.EXE 0x80d16, do_level_hacks, GAMEWRAP.C)
             Magic.SweepAfterArmageddon();
+            Trigger.BackOnLevel(level);
             return;
         }
         

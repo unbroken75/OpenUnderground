@@ -327,7 +327,7 @@ public class Trap : UUObject
                     DoCameraTrap();
                     break;
                 case 3:
-                    initialTile.movingPlatform.Advance();
+                    DoLeverPlatformTrap(sender);
                     break;
                 case 5:
                     DoAlertTrap(originator);
@@ -572,6 +572,23 @@ public class Trap : UUObject
         Destroy(c);
         Destroy(l);
         PlayerObject.DisableControls(EControlMask.Cutscene, false);
+    }
+
+    /// <summary>
+    /// The way to Garamon's gravestone on level 1: the platform stands as high as its lever says, the trap's own
+    /// height and a step for each of the lever's eight positions, 2 to 9 (UW.EXE 0x74342 (eight_pos_switch,
+    /// WORLDEV.C)). The sender is the use trigger between the two.
+    /// </summary>
+    private void DoLeverPlatformTrap(UUObject sender)
+    {
+        foreach (UUObject obj in LevelLoader.GetLevel().objects)
+        {
+            if (obj is RotaryLever lever && sender != null && lever.link == sender.objectIndex)
+            {
+                initialTile.movingPlatform.SetHeight(z / 8 + lever.flags);
+                return;
+            }
+        }
     }
 
     void DoBullfrogTrap(UUObject sender)

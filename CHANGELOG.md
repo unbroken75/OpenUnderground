@@ -2,6 +2,12 @@
 
 ## Next release
 
+- An arrow, a stone or anything you throw works the button or the pull chain it hits, as in the original, and so does a creature's missile. Levers and switches still want a hand.
+
+- The platforms on the way to the grave of level 1 stand as high as their levers say, as in the original: they ignored them, and stood one step too low.
+
+- The stench of the swamp of level 3 is told once each time you come to the level, not at each of five places.
+
 - What you say has its effect, as in the original: a creature you scare off in a conversation runs away, a troll dared to fight attacks a weak character and flees from a strong one, and the knight of level 4 who says he is going home goes, and has more to say once there. Creatures that are upset with you, but not hostile, talk to you too.
 
 - A repair left with Shak is ready when you come back days later. In the original he could still tell you to return in so many minutes, if it was about the time of day you had left it; two other craftsmen and a trader did the same.

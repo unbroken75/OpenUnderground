@@ -583,6 +583,13 @@ public class Projectile : UUObject
                 }
             }
             
+            // A button or a pull chain on its way; the wall behind it stops the missile
+            numOverlaps = Physics.OverlapCapsuleNonAlloc(point0, point1, collisionRadius, overlapCache, 1 << LayerMask.NameToLayer("Objects"));
+            for (int i = 0; i < numOverlaps; i++)
+            {
+                TryWorkSwitch(overlapCache[i]);
+            }
+
             // Then check for environment collisions using sphere overlap
             int environmentLayerMask = LayerMasks.EnvironmentAndCeiling;
             numOverlaps = Physics.OverlapCapsuleNonAlloc(point0, point1, collisionRadius, overlapCache, environmentLayerMask);

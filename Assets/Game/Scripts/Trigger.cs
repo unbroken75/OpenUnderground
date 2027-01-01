@@ -81,10 +81,7 @@ public class Trigger : UUObject
             if ((flags & 2) == 0) // should it retrigger?
             {
                 flags &= ~4; // turn off trigger
-                if (type == EObjectType.PickupTrigger)
-                {
-                    SwitchOffTriggersSharingTrap();
-                }
+                SwitchOffTriggersSharingTrap();
             }
 
             // sender needs to be "this", since the trigger is what is in the same tile as the door
@@ -145,9 +142,8 @@ public class Trigger : UUObject
     /// at the first one taken. The remake keeps a spent trigger and switches it off instead, so the
     /// others are switched off too.
     ///
-    /// The original does this for every one-shot trigger; here it is done for pick-up triggers
-    /// only, the user's decision of 28 September 2026, since the other shared traps of the game
-    /// work today and changing them is still to be tried in play.
+    /// Any one-shot trigger does it (UW.EXE 0x83b3b (UseTrigger, TRIGGER.C)): the stench of the
+    /// swamp of level 3, one trap with a move trigger at each of five places, is told once.
     /// </remarks>
     private void SwitchOffTriggersSharingTrap()
     {
@@ -161,6 +157,30 @@ public class Trigger : UUObject
             if (obj is Trigger other && other != this && other.link == link)
             {
                 other.flags &= ~4;
+            }
+        }
+    }
+
+    private const int SwampLevel = 3;
+    private const int SwampStenchTrap = 782;
+
+    /// <summary>
+    /// The player is back on a level: the stench of the swamp of level 3 is told again, at the first of its
+    /// five places he comes to. Ours, the user's choice of 1 January 2027, so that the swamp is not forgotten:
+    /// in the original it is told once in the whole game.
+    /// </summary>
+    public static void BackOnLevel(int level)
+    {
+        if (level != SwampLevel)
+        {
+            return;
+        }
+
+        foreach (UUObject obj in LevelLoader.GetLevel().objects)
+        {
+            if (obj is Trigger trigger && trigger.type == EObjectType.MoveTrigger && trigger.link == SwampStenchTrap)
+            {
+                trigger.flags |= 4;
             }
         }
     }
@@ -183,6 +203,7 @@ public class Trigger : UUObject
                     if ((flags & 2) == 0) // should it retrigger?
                     {
                         flags &= ~4; // turn off trigger
+                        SwitchOffTriggersSharingTrap();
                     }
 
                     isNear = true;
