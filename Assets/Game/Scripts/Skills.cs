@@ -113,16 +113,13 @@ public class Skills
     /// Whether this skill could still take an advance, without taking one.
     /// </summary>
     /// <remarks>
-    /// The ceiling is twice the governing attribute. The original is a shade looser - it fails
-    /// only once twice the attribute has fallen below the skill (UW.EXE 0x81521, a cmp followed
-    /// by jl), so a skill resting exactly on the ceiling takes one more step and ends a point
-    /// above it. That is left alone deliberately: the ceiling a player is told about is twice
-    /// the attribute, and a skill standing one past it reads as a bug rather than as fidelity.
+    /// Refused only when the skill is above twice the governing attribute, or at 30 (UW.EXE 0x814e1
+    /// (get_skill, SKILLS.C)): one resting exactly on twice the attribute takes one more step.
     /// </remarks>
     public static bool CanAdvanceSkill(ESkill skill)
     {
         int curVal = GetSkill(skill);
-        return curVal < 2 * GetGoverningAttribute(skill) && curVal < 30;
+        return curVal <= 2 * GetGoverningAttribute(skill) && curVal < 30;
     }
 
     public static bool AdvanceSkill(ESkill skill)
@@ -146,7 +143,7 @@ public class Skills
                 ++curVal;
             }
             int i = (int)skill;
-            PlayerData.sData.skill[i] = curVal;
+            PlayerData.sData.skill[i] = Mathf.Min(curVal, 30);
 
             switch (skill)
             {

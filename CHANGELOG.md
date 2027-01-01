@@ -2,6 +2,10 @@
 
 ## Next release
 
+- The one book that explodes does it in the original's words and with its force, 3 to 24 points, so open it in good health.
+
+- The mantra that leads to the Cup of Wonder gives the direction from any level, with how far above or below it is, and is silent once you have found it, as in the original.
+
 - Drink lasts for hours, as in the original, and adds up: three or four ports in an evening can put you to sleep on the spot. While there is alcohol in your blood you strike and defend worse (the new option Drunken fighting, on by default), and now and then your sight blurs and sways for a few seconds, more often the more you have drunk; the Vitality flask turns the colour of wine, and the statistics say how drunk you are.
 
 - An arrow, a stone or anything you throw works the button or the pull chain it hits, as in the original, and so does a creature's missile. Levers and switches still want a hand.

@@ -258,7 +258,7 @@ public static class StatsHelp
                 + "However, as you explore the dungeon, you will learn Mantras that apply not to categories of skills, but to "
                 + "specific skills. Chant one of these Mantras and you will improve dramatically in the skill affected by the "
                 + "Mantra.\n\n"
-                + "A skill never rises above twice the attribute that governs it, nor above 30, and it rises faster while it is "
+                + "A skill stops rising once it is above twice the attribute that governs it, or at 30, and it rises faster while it is "
                 + "below that attribute.";
             break;
         default:

@@ -67,23 +67,41 @@ public class Shrine : UUObject
             true); // allowCancel = true (X or empty string cancels)
     }
 
+    /// <summary>
+    /// The way to the Cup of Wonder: the direction when it is more than four tiles off, north and east counted together,
+    /// then how far above or below on another level, and "very near" when neither (no shrine is that near). Once it is found the mantra is
+    /// silent: the Cup is nowhere until the flute's tune makes it in the player's hand (UW.EXE 0x816fd (mantra_advance,
+    /// SKILLS.C), 0x853ab (print_path_to, MISCUTIL.C)).
+    /// </summary>
     private void HandleInsahn()
     {
-        // direct the player towards the cup (assuming it hasn't been moved!)
-        int cupLevel = 3;
+        if (PlayerData.sData.cupFound)
+        {
+            return;
+        }
+
+        const int cupLevel = 3;
+        const int cupX = 24;
+        const int cupY = 45;
+        Vector3 player = PlayerObject.Player.transform.position;
+        int dx = cupX - Tile.GetTileX(player.x);
+        int dy = cupY - Tile.GetTileY(player.z);
         int levelOff = LevelLoader.sLevelLoader.loadedLevel - cupLevel;
 
-        string msg = StringLoader.GetString(1, 35);
-        if (levelOff == 0)
+        string where = "";
+        if (Mathf.Abs(dx) + Mathf.Abs(dy) > 4)
         {
-            int octant = Utils.OffsetToOctant(Utils.GetCupPos() - PlayerObject.Player.mainCamera.transform.position);
-            msg += StringLoader.GetString(1, 36 + octant) + ".";
+            where = StringLoader.GetString(1, 36 + Utils.OffsetToOctant(new Vector3(dx, 0.0f, dy)));
         }
-        else
+        if (levelOff != 0)
         {
-            msg += StringLoader.GetString(1, 51 + levelOff) + ".";
+            where += (where.Length > 0 ? " and " : "") + StringLoader.GetString(1, 51 + levelOff);
         }
-        Messages.Add(msg, 10.0f);
+        if (where.Length == 0)
+        {
+            where = "very near";
+        }
+        Messages.Add(StringLoader.GetString(1, 35) + where + ".", 10.0f);
     }
 
     private void HandleFanlo()

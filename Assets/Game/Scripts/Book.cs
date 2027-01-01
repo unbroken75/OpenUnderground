@@ -1,13 +1,13 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// reading certain books will boost skills.
-// treatise on fishing - +2 track
-// thief's guide volume 1 - +2 lockpick
-//               volume 2 - +2 stealth
-//               volume 3 - nothing
-//               volume 4 - +2 traps
-// 
+// reading certain books will boost skills, once each and by 1 to 3 points (Skills.AdvanceSkill()).
+// treatise on fishing - track
+// thief's guide volume 1 - picklock
+//               volume 2 - sneak
+//               volume 3 - acrobat
+//               volume 4 - traps
+// An addition of the remake, kept by choice: in the original they are only read (UW.EXE 0x37f88 (UseBook, USEITEMS.C)).
 
 [System.Serializable]
 public class BookSaveData : UUObjectSaveData
@@ -186,9 +186,12 @@ public class Book : UUObject
         }
         else if (type == EObjectType.ExplodingBook)
         {
-            Messages.Add("As you open the book, it explodes in your hands!");
+            // The line and the 3d8 are the original's (UW.EXE 0x743c9, ExplodingBook, WORLDEV.C; 0x34813, backfire,
+            // SPELLS.C). There it leaves at least 3 hit points; here it can kill, as the other traps do: the user's
+            // choice of 1 January 2027.
+            Messages.Add("The book explodes in your face!");
             ++PlayerData.sData.questFlags[(int)EQuestFlag.BronusBookGoBoom];
-            PlayerObject.Player.Damage(Skills.ESkillTestResult.Success, 5, EDamageType.Damage);
+            PlayerObject.Player.Damage(Skills.ESkillTestResult.Success, Utils.DiceRoll(8, 3), EDamageType.Damage);
             ParticleSpawner.SpawnParticle(EParticleType.MagicBookExplosion, PlayerObject.Player.transform.position + PlayerObject.Player.transform.forward);
             Utils.PlayClip2d(explosionClip);
             Utils.DestroyItem(this);
