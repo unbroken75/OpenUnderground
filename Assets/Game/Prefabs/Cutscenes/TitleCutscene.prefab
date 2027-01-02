@@ -45,7 +45,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   sceneIndex: 11
-  frameDuration: 0.1667
+  frameDuration: 0
   font: {fileID: 0}
   fitType: 1
   playAllFrames: 0

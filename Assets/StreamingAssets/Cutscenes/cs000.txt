@@ -1,176 +1,181 @@
-0.0 cut 1 // black
-0.0 block 3072
-2.0 voc 26 // at last
-2.0 sub 0 matchVoc
-6.0 voc 27 // for three nights
-6.0 sub 1 matchVoc
+// timed as the original (UW/CUTS/CS000.N00, with its speech)
+0.00 block 3072
+0.00 cut 1 // black
+0.05 pause 0.90
+1.00 voc 26 // at last
+1.00 sub 0 matchVoc
+1.05 pause 2.90
+4.05 pause 0.90
+5.00 voc 27 // for three nights
+5.00 sub 1 matchVoc
 
-16.0 fade in
-16.0 cut 2 loop // swirly face
-16.0 voc 28 // deja vu
-16.0 sub 2 matchVoc
-16.0 jump 2
-23.0 voc 23 // treachery and doom
-23.0 blur 1
-23.0 cut 3 matchVoc // talk
-23.0 sub 4 matchVoc
-26.0 voc 24 // my brother will unleash
-26.0 cut 4 matchVoc // talk
-26.0 sub 5 matchVoc
-30.0 voc 25 // britannia is in peril
-30.0 cut 5 matchVoc // talk
-30.0 sub 6 matchVoc
-33.5 cut 7 // swirl
-33.5 voc 30 // sure that the ghost
-33.5 sub 7 matchVoc
-33.5 sound 0
-36.5 fade out
-37.5 blur 0
+14.16 fade in 0.50
+14.16 cut 2 // swirly face
+14.25 pause 0.34
+14.66 voc 28 // deja vu
+14.66 sub 2 matchVoc
+17.78 cut 2 // swirly face
+21.06 blur 1
+21.06 cut 3 // talk
+21.06 voc 23 // treachery and doom
+21.06 sub 4 matchVoc
+24.03 cut 4 // talk
+24.03 voc 24 // my brother will unleash
+24.03 sub 5 matchVoc
+28.31 cut 3 // talk
+28.31 voc 25 // britannia is in peril
+28.31 sub 6 matchVoc
+31.21 cut 7 // swirl
+31.21 voc 30 // sure that the ghost
+31.21 sub 7 matchVoc
+31.21 sound 0
+36.43 blur 0
 
-38.0 fade in
-38.0 cut 10 // bedroom
-38.0 pause 2 
-39.0 voc 31 // aieee
-39.0 sub 8 matchVoc
-41.0 voc 37 // a visitor
-41.0 sub 9 matchVoc
-42.0 pause 6
-44.5 voc 38 // were he not dead
-44.5 sub 10 matchVoc
-47.5 pause 1
-48.0 voc 39 // no matter
-48.0 sub 11 matchVoc
-50.0 sound 3
-57.5 voc 32 // below, a creature
-57.5 sub 12 matchVoc
-59.5 sound 5
-65.5 sound 1 // crash, match light change on window frame
-67.0 voc 12 // what hast thou done
-67.0 sub 13 matchVoc
-67.0 pause 3
-69.5 cut 1 // black
-70.0 voc 13 // dropped her below
-70.0 sub 14 matchVoc
-70.0 cut 15 matchVoc // Corwyn talking
-70.0 jump 1.0
-74.0 voc 14 // well, he'll nay escape
-74.0 sub 15 matchVoc
-74.0 cut 16 matchVoc // Corwyn talking
-74.0 jump 0.5
-80.0 fade out
+36.43 fade in 0.50
+36.43 cut 10 // bedroom
+36.51 pause 1.84
+36.93 voc 31 // aieee
+36.93 sub 8 matchVoc
+39.09 voc 37 // a visitor
+39.09 sub 9 matchVoc
+39.17 pause 2.84
+42.09 voc 38 // were he not dead
+42.09 sub 10 matchVoc
+43.15 pause 2.84
+46.07 voc 39 // no matter
+46.07 sub 11 matchVoc
+47.22 sound 3
+55.26 voc 32 // below, a creature
+55.26 sub 12 matchVoc
+56.57 sound 5
+62.48 sound 1 // crash, match light change on window frame
+63.87 pause 0.84
+64.79 voc 12 // what hast thou done
+64.79 sub 13 matchVoc
+67.59 cut 16 // Corwyn talking
+67.59 voc 13 // dropped her below
+67.59 sub 14 matchVoc
+71.88 cut 17 // Corwyn talking
+71.88 voc 14 // well, he'll nay escape
+71.88 sub 15 matchVoc
+77.30 fade out 0.50
 
-81.0 fade in
-81.0 cut 11 // Almric wide
-81.0 pause 10
-82.0 voc 33 // several tense hours
-82.0 sub 16 matchVoc
-86.0 voc 34 // ignoring you
-86.0 sub 17 matchVoc
-86.0 jump 1.7
-91.0 cut 11 // Almric wide talk
-91.5 voc 0 // what news, Corwyn?
-91.5 sub 18 matchVoc
-93.5 cut 1 // black
-94.0 voc 15 // forgive us my lord
-94.0 sub 19 matchVoc
-94.0 cut 17 matchVoc // Corwyn talking
-94.0 jump 1.0
-97.0 voc 65 // the foul creature
-97.0 sub 20 matchVoc
-97.0 cut 15 matchVoc // Corwyn talking
-97.0 jump 0.5
-100.0 voc 16 // a score gave chase
-100.0 sub 21 matchVoc
-100.0 cut 16 matchVoc // Corwyn talking
-104.5 voc 17 // we were attacked
-104.5 sub 22 matchVoc
-104.5 cut 17 matchVoc // Corwyn talking
-104.5 jump 2.0
-110.0 voc 18 // only three survived
-110.0 sub 23 matchVoc
-110.0 cut 15 matchVoc // Corwyn talking
-113.0 cut 1 // black
-113.5 cut 11 // Almric wide talk
-114.0 voc 50 // I see
-114.0 sub 24 matchVoc
-115.5 voc 35 // the Baron turns
-115.5 sub 25 matchVoc
-118.5 fade out
-119.0 fade in
-119.0 voc 1 // I was warned
-119.0 sub 26 matchVoc
-119.0 cut 12 matchVoc // Almric close talk
-122.0 voc 2 // last fortnight
-122.0 sub 27 matchVoc
-122.0 cut 13 matchVoc // Almric close talk
-128.0 voc 3 // guard thy daughter
-128.0 sub 28 matchVoc
-128.0 cut 14 matchVoc // Almric close talk
-135.0 voc 4 // I posted guards
-135.0 sub 29 matchVoc
-135.0 cut 12 matchVoc // Almric close talk
-135.0 jump 1.5
-142.0 voc 5 // they say
-142.0 sub 30 matchVoc
-142.0 cut 13 matchVoc // Almric close talk
-148.0 fade out
-148.5 fade in
-148.5 cut 11 // Almric wide
-148.5 pause 5
-149.0 voc 36 // you explain
-149.0 sub 31 matchVoc
-152.5 fade out
-153.0 fade in
-153.0 voc 6 // whether thou speak
-153.0 sub 32 matchVoc
-153.0 cut 14 matchVoc // Almric close talk
-158.0 voc 7 // stories tell
-158.0 sub 33 matchVoc
-158.0 cut 12 matchVoc // Almric close talk
-164.0 voc 8 // if thou art truly
-164.0 sub 34 matchVoc
-164.0 cut 13 matchVoc // Almric close talk
-169.5 vol 0.5
-169.5 voc 58 // none here can survive
-169.5 sub 35 matchVoc
-169.5 cut 14 matchVoc // Almric close talk
-173.5 pause 2
-174.0 vol 1
-174.0 voc 9 // my mind is set
-174.0 sub 36 matchVoc
-174.0 cut 12 matchVoc // Almric close talk
-178.0 voc 10 // return here with
-178.0 sub 37 matchVoc
-178.0 cut 13 matchVoc // Almric close talk
-182.5 voc 11 // if thou dost not
-182.5 sub 38 matchVoc
-182.5 cut 14 matchVoc // Almric close talk
-189.0 fade out
+78.05 fade in 0.50
+78.05 cut 11 // Almric wide
+78.18 pause 0.25
+78.55 voc 33 // several tense hours
+78.55 sub 16 matchVoc
+78.68 pause 4.75
+83.55 voc 34 // ignoring you
+83.55 sub 17 matchVoc
+83.93 pause 3.75
+87.80 voc 0 // what news, Corwyn?
+87.80 sub 18 matchVoc
+90.72 cut 15 // Corwyn talking
+90.72 voc 15 // forgive us my lord
+90.72 sub 19 matchVoc
+93.69 cut 15 // Corwyn talking
+93.69 voc 65 // the foul creature
+93.69 sub 20 matchVoc
+96.66 cut 17 // Corwyn talking
+96.66 voc 16 // a score gave chase
+96.66 sub 21 matchVoc
+102.25 cut 16 // Corwyn talking
+102.25 voc 17 // we were attacked
+102.25 sub 22 matchVoc
+106.53 cut 15 // Corwyn talking
+106.53 voc 18 // only three survived
+106.53 sub 23 matchVoc
+109.59 cut 11 // Almric wide
+109.84 voc 50 // I see
+109.84 sub 24 matchVoc
+111.59 voc 35 // the Baron turns
+111.59 sub 25 matchVoc
+114.59 fade out 0.25
 
-189.5 fade in
-189.5 cut 20 // walk to Abyss
-189.5 jump 2.5
-195.0 sound 6
-198.0 fade out
+115.00 fade in 0.25
+115.00 cut 12 // Almric close talk
+115.08 pause 0.09
+115.25 voc 1 // I was warned
+115.25 sub 26 matchVoc
+118.09 cut 14 // Almric close talk
+118.09 voc 2 // last fortnight
+118.09 sub 27 matchVoc
+124.67 cut 14 // Almric close talk
+124.67 voc 3 // guard thy daughter
+124.67 sub 28 matchVoc
+131.25 cut 14 // Almric close talk
+131.25 voc 4 // I posted guards
+131.25 sub 29 matchVoc
+137.82 cut 14 // Almric close talk
+137.82 voc 5 // they say
+137.82 sub 30 matchVoc
+144.20 fade out 0.25
 
-198.5 fade in
-198.5 cut 22 // door opens
-198.5 sound 4
-201.0 fade out
-201.5 fade in
-201.5 voc 19 // this be the foul pit
-201.5 sub 39 matchVoc
-201.5 cut 24 matchVoc // Corwyn outside Abyss
-207.0 voc 20 // I will shut thee
-207.0 sub 40 matchVoc
-207.0 cut 25 matchVoc // Corwyn outside Abyss
-207.0 jump 1
-213.0 voc 22 // otherwise it will remain
-213.0 sub 41 matchVoc
-213.0 cut 24 matchVoc // Corwyn outside Abyss
-217.0 fade out
-217.5 fade in
-217.5 cut 23 // doors close
-217.5 sound 4
-218.8 sound 2
-221.0 end 0
+144.70 fade in 0.25
+144.70 cut 11 // Almric wide
+144.95 voc 36 // you explain
+144.95 sub 31 matchVoc
+145.08 pause 2.75
+147.95 fade out 0.25
+148.08 pause 0.16
+
+148.37 fade in 0.25
+148.37 cut 13 // Almric close talk
+148.45 pause 0.09
+148.62 voc 6 // whether thou speak
+148.62 sub 32 matchVoc
+153.77 cut 14 // Almric close talk
+153.77 voc 7 // stories tell
+153.77 sub 33 matchVoc
+160.31 cut 13 // Almric close talk
+160.31 voc 8 // if thou art truly
+160.31 sub 34 matchVoc
+165.59 vol 0.5
+165.59 cut 13 // Almric close talk
+165.59 voc 58 // none here can survive
+165.59 sub 35 matchVoc
+169.88 vol 1
+169.88 cut 13 // Almric close talk
+169.88 voc 9 // my mind is set
+169.88 sub 36 matchVoc
+174.16 cut 13 // Almric close talk
+174.16 voc 10 // return here with
+174.16 sub 37 matchVoc
+178.47 cut 14 // Almric close talk
+178.47 voc 11 // if thou dost not
+178.47 sub 38 matchVoc
+184.85 fade out 0.50
+
+185.52 fade in 0.50
+185.52 cut 20 // walk to Abyss
+185.60 pause 0.34
+188.64 sound 6
+192.41 fade out 0.50
+
+193.08 fade in 0.50
+193.08 cut 22 // door opens
+193.08 sound 4
+193.16 pause 0.34
+194.89 fade out 0.25
+
+195.30 fade in 0.25
+195.30 cut 25 // Corwyn outside Abyss
+195.39 pause 0.09
+195.55 voc 19 // this be the foul pit
+195.55 sub 39 matchVoc
+200.98 cut 25 // Corwyn outside Abyss
+200.98 voc 20 // I will shut thee
+200.98 sub 40 matchVoc
+206.58 cut 24 // Corwyn outside Abyss
+206.58 voc 22 // otherwise it will remain
+206.58 sub 41 matchVoc
+210.70 fade out 0.25
+
+211.11 fade in 0.25
+211.11 cut 23 // doors close
+211.11 sound 4
+211.19 pause 0.09
+212.35 sound 2
+212.84 fade out 0.50
+213.34 end 0

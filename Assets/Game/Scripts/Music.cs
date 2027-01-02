@@ -498,6 +498,22 @@ public class Music : MonoBehaviour
     }
 
     /// <summary>
+    /// The ending or one of the two story cutscenes of level 7 begins: theme 4 starts with it, as in the
+    /// original (UW.EXE 0x72e42, runcutscene, CUTS.C), whatever was playing, and the exploring music goes on
+    /// from there. The player's own choice of atmosphere tracks counts, as for the title menu.
+    /// </summary>
+    public static void StoryCutscene()
+    {
+        string theme = MusicConfig.MenuTrack();
+        if (sMusic != null && sMusic.musicPlayer != null && theme != null)
+        {
+            sMusic.musicState = EMusicState.ExploringA;
+            sMusic.exploringSilenceTimer = 0.0f;
+            sMusic.PlayTrack(theme, false);
+        }
+    }
+
+    /// <summary>
     /// The incense vision is over: an exploring track starts at once, whatever was playing before.
     /// </summary>
     public static void VisionOver()
@@ -824,7 +840,9 @@ public class Music : MonoBehaviour
         case EMusicState.ExploringD:
             // Raising the weapon is enough on its own: the player has said he expects trouble.
             // Without a warning track the ambient music goes on, its tracks following each other.
-            if (WeaponBase.IsRaised && HasAlertMusic)
+            // A weapon still up from the fight waits for the end of a cutscene, which has its own music.
+            if (WeaponBase.IsRaised && HasAlertMusic
+                && (PlayerObject.Player.controlsDisabled & EControlMask.Cutscene) == 0)
             {
                 Alert();
                 break;

@@ -21,7 +21,7 @@ public class EndGame : MonoBehaviour
 
     private EState state = EState.FadeToBlack;
     private float fadeSpeed = 2.0f;
-    private float fadeAlpha = 1.0f;
+    private float fadeAlpha = 0.0f;
     private CutscenePlayer cutscene;
     private Texture2D win1;
     private Texture2D win2;
@@ -54,11 +54,12 @@ public class EndGame : MonoBehaviour
                 LevelLoader.sLevelLoader.DeactivateCurrentLevel();
                 state = EState.CutsceneStart;
                 cutscene = Instantiate(endGameCutscene);
-                fadeAlpha = 0.0f;
             }
             break;
         case EState.CutsceneStart:
             state = EState.Cutscene;
+            // only now that the cutscene draws: a frame earlier the emptied level would show
+            fadeAlpha = 0.0f;
             break;
         case EState.Cutscene:
             if (cutscene == null)

@@ -1,96 +1,93 @@
-0.0 block 3073
+// timed as the original (UW/CUTS/CS001.N00, without speech: each line is held for reading)
+0.00 block 3073
 
-0.0 cut 1 // lava
-0.0 voc 0 // you dash down
-0.0 sub 0 matchVoc
-5.0 fade out
-5.5 jump 0.5
+0.00 fade in 0.50
+0.00 cut 1 // lava
+0.00 voc 0 // you dash down
+0.00 sub 0 5.09
+0.08 pause 0.34
+5.09 fade out 0.50
 
-6.0 fade in
-6.0 cut 2
-6.0 voc 1 // diving into
-6.0 sub 1 matchVoc
+5.84 fade in 0.50
+5.84 cut 2
+5.84 voc 1 // diving into
+5.84 sub 1 10.75
+5.97 pause 0.25
+13.72 pause 2.75
+16.59 voc 2 // helped aboard
+16.59 sub 2 6.50
+23.09 fade out 0.50
 
-10.5 voc 2 // helped aboard
-10.5 sub 2 matchVoc
-15.0 fade out
+23.76 fade in 0.50
+23.76 cut 3
+23.76 voc 3 // thou hast earned
+23.76 sub 3 6.62
+23.84 pause 0.34
+30.38 cut 4
+30.38 voc 4 // were it not for thee
+30.38 sub 4 9.59
+39.97 cut 5
+39.97 voc 5 // truly, I was a fool
+39.97 sub 5 12.88
+52.84 fade out 0.50
 
-15.5 fade in
-15.5 voc 3 // thou hast earned
-15.5 cut 3 matchVoc
-15.5 sub 3 matchVoc
+53.51 fade in 0.50
+53.51 cut 6
+53.51 voc 6 // thou art the greatest
+53.51 sub 6 7.62
+53.59 pause 0.34
+61.12 cut 7
+61.12 voc 7 // when I returned
+61.12 sub 7 8.28
+64.32 pause 4.84
+69.41 cut 6
+69.41 voc 8 // thou hast accomplished
+69.41 sub 8 7.12
+76.52 fade out 0.50
 
-18.0 voc 4 // were it not for thee
-18.0 cut 4 matchVoc
-18.0 sub 4 matchVoc
-18.0 jump 1
+77.27 fade in 0.50
+77.27 cut 10
+77.27 voc 9 // swiftly, the ship
+77.27 sub 9 14.00
+77.40 pause 0.25
+91.27 fade out 0.50
+91.87 cut cs000.n01
+91.87 voc 10 // at last
+91.87 sub 10 3.00
+91.92 pause 2.90
+94.92 pause 0.40
+95.37 voc 11 // for the last three nights
+95.37 sub 11 4.10
+95.42 pause 3.90
 
-24.0 voc 5 // truly, I was a fool
-24.0 cut 5 matchVoc
-24.0 sub 5 matchVoc
-
-29.0 fade out
-29.5 fade in
-29.5 voc 6 // thou art the greatest
-29.5 cut 6 matchVoc
-29.5 sub 6 matchVoc
-
-33.0 voc 7 // when I returned
-33.0 cut 7 matchVoc
-33.0 sub 7 matchVoc
-
-40.0 voc 8 // thou hast accomplished
-40.0 cut 6 matchVoc
-40.0 sub 8 matchVoc
-44.0 fade out
-
-44.5 fade in
-44.5 cut 10
-44.5 voc 9 // swiftly, the ship
-44.5 sub 9 matchVoc
-44.5 jump 3
-57.0 fade out
-
-59.0 voc 10 // at last
-59.0 sub 10 matchVoc
-62.0 voc 11 // for the last three nights
-62.0 sub 11 matchVoc
-
-68.0 fade in
-68.0 cut cs000.n06 loop
-68.0 voc 12 // just as you
-68.0 sub 12 matchVoc
-68.0 jump 2
-
-74.0 voc 13 // hail to thee
-74.0 sub 13 matchVoc
-74.0 cut cs000.n03 matchVoc
-74.0 blur 1
-
-78.0 voc 14 // I wish to thank thee
-78.0 sub 14 matchVoc
-78.0 cut cs000.n03 matchVoc
-
-83.0 voc 15 // I regret
-83.0 sub 15 matchVoc
-83.0 cut cs000.n03 matchVoc
-83.0 jump 0.5
-
-87.0 voc 16 // but I was marshalling
-87.0 sub 16 matchVoc
-87.0 cut cs000.n03 matchVoc
-
-92.0 voc 17 // they are now settling
-92.0 sub 17 matchVoc
-92.0 cut cs000.n03 matchVoc
-
-96.5 voc 18 // farewell
-96.5 sub 18 matchVoc
-96.5 cut cs000.n03 matchVoc
-
-102.0 voc 19 // visit next time
-102.0 sub 19 matchVoc
-102.0 cut cs000.n07 matchVoc
-105.0 fade out
-
-106.0 end 0
+100.13 fade in 0.50
+100.13 cut cs000.n02
+100.13 voc 12 // just as you
+100.13 sub 12 4.93
+100.21 pause 0.34
+101.95 cut cs000.n02
+103.42 cut cs000.n02
+105.06 blur 1
+105.06 cut cs000.n04
+105.06 voc 13 // hail to thee
+105.06 sub 13 6.28
+111.34 cut cs000.n05
+111.34 voc 14 // I wish to thank thee
+111.34 sub 14 7.59
+118.94 cut cs000.n04
+118.94 voc 15 // I regret
+118.94 sub 15 8.28
+127.22 cut cs000.n05
+127.22 voc 16 // but I was marshalling
+127.22 sub 16 10.59
+137.81 cut cs000.n05
+137.81 voc 17 // they are now settling
+137.81 sub 17 8.59
+146.41 cut cs000.n05
+146.41 voc 18 // farewell
+146.41 sub 18 9.59
+156.00 cut cs000.n04
+156.00 voc 19 // visit next time
+156.00 sub 19 7.12
+163.12 fade out 0.50
+163.62 end 0

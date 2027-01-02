@@ -593,12 +593,12 @@ public class FrontEnd : MonoBehaviour
 
     /// <summary>
     /// The introduction's own keys, besides the fast forward the cutscene has: a left click or A goes
-    /// on to the next scene, Escape or Start goes back to the menu.
+    /// on to the next line, or to the next scene after the last one, Escape or Start goes back to the menu.
     /// </summary>
     /// <remarks>
-    /// Here and not in CutscenePlayer, as the title cutscene's skip is in Logos, so that the dreams,
-    /// the endings and the deaths are untouched. Where the cutscene waits for a press, the press is its
-    /// own: it lets the cutscene go on, and does not skip a scene as well.
+    /// Here and not in CutscenePlayer, as the title cutscene's skip is in Logos, because
+    /// Escape here leads back to the menu. Where the cutscene waits for a press, the press is its
+    /// own: it lets the cutscene go on, and does not skip a line as well.
     /// </remarks>
     private void UpdateIntroductionKeys()
     {
@@ -618,7 +618,7 @@ public class FrontEnd : MonoBehaviour
             || (GameInput.CurrentGamepad?.aButton.wasPressedThisFrame ?? false);
         if (next && !cutscene.WaitingForPress)
         {
-            cutscene.SkipToNextScene();
+            cutscene.SkipToNextLine();
         }
 
         if (next || PointerMoved())
@@ -661,13 +661,13 @@ public class FrontEnd : MonoBehaviour
             hints = pad
                 ? new[]
                 {
-                    new Hint("next scene", HintKey.Of(aButton)),
+                    new Hint("next line", HintKey.Of(aButton)),
                     new Hint("fast forward", HintKey.Of(bButton)),
                     new Hint("back", HintKey.PadButton("Start")),
                 }
                 : new[]
                 {
-                    new Hint("next scene", HintKey.Of(leftMouseButtonTexture)),
+                    new Hint("next line", HintKey.Of(leftMouseButtonTexture)),
                     new Hint("fast forward", HintKey.Of(rightMouseButtonTexture)),
                     new Hint("back", HintKey.Of(escapeKeyTexture)),
                 };

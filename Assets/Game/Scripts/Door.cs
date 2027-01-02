@@ -1010,8 +1010,8 @@ public class Door : Lockable
                 FireOpenTrigger();
             }
 
-            // portcullis caging Arial
-            if (arialCutscene != null && LevelLoader.sLevelLoader.loadedLevel == 7 && objectIndex == 944)
+            // portcullis caging Arial; once, whatever is saved and loaded after it (arialCutscene comes back with a load)
+            if (arialCutscene != null && !PlayerData.sData.releasedArial && LevelLoader.sLevelLoader.loadedLevel == 7 && objectIndex == 944)
             {
                 PlayerObject.Player.StartCoroutine(ArialFree());
             }

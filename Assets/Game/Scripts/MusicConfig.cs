@@ -282,7 +282,8 @@ public static class MusicConfig
     }
 
     /// <summary>
-    /// The track the title menu loops once the title track has played: the original's theme 4, as its
+    /// The track the title menu loops once the title track has played, and the one that starts with the story's
+    /// cutscenes (Music.StoryCutscene()): the original's theme 4, as its
     /// main menu has it (UW.EXE 0x2055c, loop_music_maybe, SOUND.C), while the Atmosphere list has it
     /// switched on and on disk; else that list's first playable track; null when it has none.
     /// </summary>

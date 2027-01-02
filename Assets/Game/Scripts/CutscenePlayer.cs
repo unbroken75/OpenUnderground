@@ -85,7 +85,9 @@ public class CutEvent
                         e.time = time;
                         e.type = type;
                         e.value = value;
-                        if (bits.Length > 3)
+                        // a number there is how long a fade or a subtitle lasts
+                        if (bits.Length > 3
+                            && !float.TryParse(bits[3], NumberStyles.Float, CultureInfo.InvariantCulture, out e.seconds))
                         {
                             CutEventOption.TryParse(bits[3], true, out e.option);
                         }
@@ -102,6 +104,7 @@ public class CutEvent
     public CutEventType type;
     public float value;
     public CutEventOption option;
+    public float seconds; // of a fade or a subtitle; 0 when the script gives none
     public string cutName;
 }
 
@@ -122,8 +125,8 @@ public class CutscenePlayer : MonoBehaviour
 
     [Tooltip("the NNN in csNNN")]
     public int sceneIndex;
-    [Tooltip("how quickly to play back")]
-    public float frameDuration = 0.1667f; // 5 on the credits, grave and window cutscenes
+    [Tooltip("seconds a frame; 0 plays each film at the rate written in it")]
+    public float frameDuration = 0.0f; // 5 on the credits, grave and window cutscenes, 0.1667 on the deaths, the visions and the map
     [Tooltip("font for subtitles")]
     public Font font;
     [Tooltip("how to fit the cutscene to the play window")]
@@ -246,9 +249,15 @@ public class CutscenePlayer : MonoBehaviour
             
             Utils.PlayClip2d(cupOfWonderClip);
         }
+        else if (sceneIndex is 1 or 2 or 3)
+        {
+            Music.StoryCutscene();
+        }
     }
 
     private float frameTime;
+    // of the film playing (ReadCutsFile)
+    private float secondsPerFrame = 1.0f;
 
     private float fadeSpeed;
     private float fadeAlpha;
@@ -267,15 +276,16 @@ public class CutscenePlayer : MonoBehaviour
     public bool WaitingForPress => waitForA;
 
     /// <summary>
-    /// Goes straight to the start of the next scene, which is the next fade in, or to the end when there
-    /// is none.
+    /// Goes straight to the next line of text, as a key does in the original, or, with no line left in the
+    /// scene, to the start of the next one, which is the next fade in, or to the end when there is none.
     /// </summary>
     /// <remarks>
-    /// The events skipped are not played - no voice, sound, subtitle or picture of the scene left
-    /// behind - except the three that set something later events go on reading: the string block the
-    /// subtitles come from, the blur and the voice volume. The voice and the sound playing are stopped.
+    /// The events skipped are not played - no voice, sound or subtitle - except the three that set something
+    /// later events go on reading: the string block the subtitles come from, the blur and the voice volume.
+    /// Within a scene the picture goes on to where the line finds it: two lines may share a film. The voice
+    /// and the sound playing are stopped.
     /// </remarks>
-    public void SkipToNextScene()
+    public void SkipToNextLine()
     {
         if (events == null)
         {
@@ -283,9 +293,16 @@ public class CutscenePlayer : MonoBehaviour
         }
 
         int target = -1;
+        bool sameScene = false;
         for (int i = eventIndex; i < events.Count; ++i)
         {
             CutEvent e = events[i];
+            if (e.type is CutEventType.Sub or CutEventType.NewSub)
+            {
+                target = i;
+                sameScene = true;
+                break;
+            }
             if ((e.type == CutEventType.Fade && e.value == 1) || e.type == CutEventType.End)
             {
                 target = i;
@@ -297,11 +314,28 @@ public class CutscenePlayer : MonoBehaviour
             return;
         }
 
+        // what comes at the same moment - the line's voice, its film - is played with it
+        while (target > eventIndex && events[target - 1].time == events[target].time)
+        {
+            --target;
+        }
+
         for (int i = eventIndex; i < target; ++i)
         {
             CutEvent e = events[i];
+            if (sameScene)
+            {
+                Advance(e.time - cutsceneTime);
+                cutsceneTime = Mathf.Max(cutsceneTime, e.time);
+            }
             switch (e.type)
             {
+            case CutEventType.Cut when sameScene:
+                StartCut(e);
+                break;
+            case CutEventType.Pause when sameScene:
+                pauseTime = e.value;
+                break;
             case CutEventType.Block:
                 stringBlock = (int)e.value;
                 break;
@@ -314,6 +348,17 @@ public class CutscenePlayer : MonoBehaviour
             }
         }
 
+        if (sameScene)
+        {
+            Advance(events[target].time - cutsceneTime);
+        }
+        else
+        {
+            pauseTime = 0.0f;
+            matchVocTime = 0.0f;
+            stopLoop = false;
+        }
+
         eventIndex = target;
         cutsceneTime = events[target].time;
         audioSource.Stop();
@@ -322,9 +367,6 @@ public class CutscenePlayer : MonoBehaviour
             soundSource.Stop();
         }
         subtitleTime = 0.0f;
-        pauseTime = 0.0f;
-        matchVocTime = 0.0f;
-        stopLoop = false;
         waitForA = false;
     }
     
@@ -332,6 +374,10 @@ public class CutscenePlayer : MonoBehaviour
     // dreams of sleep (cs030-cs041). Whoever plays one waits for it to be gone, so leaving early is
     // safe. The title menu's are left from Logos and FrontEnd.
     private bool EscapeLeaves => sceneIndex is 2 or 3 or (>= 30 and <= 41);
+
+    // The cutscenes a left click or A takes to the next line: the ending (cs001) and the same ones. The
+    // introduction's keys are in FrontEnd.
+    private bool PressSkipsLine => sceneIndex == 1 || EscapeLeaves;
 
     public void Update()
     {
@@ -345,6 +391,14 @@ public class CutscenePlayer : MonoBehaviour
             return;
         }
 
+        // not in the first half second: a press of the fight the scene ends is not for it
+        if (PressSkipsLine && cutsceneTime > 0.5f
+            && ((GameInput.CurrentMouse?.leftButton.wasPressedThisFrame ?? false)
+                || (GameInput.CurrentGamepad?.aButton.wasPressedThisFrame ?? false)))
+        {
+            SkipToNextLine();
+        }
+
         float deltaTime = Time.unscaledDeltaTime;
         deltaTime = Mathf.Min(deltaTime, 0.025f); // Clamp to 1/40th second max
         // pressing the button to select certain cutscenes (e.g., credits) soaked up all the fade in!
@@ -352,7 +406,9 @@ public class CutscenePlayer : MonoBehaviour
         if (!IsDeath && cutsceneTime > 0.5f && ((GameInput.CurrentGamepad?.bButton.isPressed ?? false)
                                                 || (GameInput.CurrentMouse?.rightButton.isPressed ?? false)))
         {
-            deltaTime *= 10.0f;
+            // The anvil's four blows at half of it: at the original's pace the scene is half as long as it was, and ten
+            // times that was too quick to follow (the user's choice, 2 January 2027).
+            deltaTime *= sceneIndex == 404 ? 5.0f : 10.0f;
         }
 
         if (film != null)
@@ -395,21 +451,7 @@ public class CutscenePlayer : MonoBehaviour
             switch (e.type)
             {
             case CutEventType.Cut:
-                {
-                    int cutValue = (int)e.value;
-                    string cutName = e.cutName.StartsWith("cs") ? e.cutName : $"cs{sceneIndex:D3}.n{cutValue:D2}";
-                    ReadCutsFile(cutName);
-                    frameNum = 0;
-                    frameTime = 0.0f;
-                    pauseTime = 0.0f;
-                    loopCut = e.option == CutEventOption.Loop;
-                    stopLoop = false;
-                    matchVocTime = 0.0f;
-                    if (e.option == CutEventOption.MatchVoc)
-                    {
-                        matchVocTime = audioClip.length - 0.5f;
-                    }
-                }
+                StartCut(e);
                 break;
             case CutEventType.Frame:
                 frameNum = fixedFrame;
@@ -439,7 +481,7 @@ public class CutscenePlayer : MonoBehaviour
                 soundSource.Play();
                 break;
             case CutEventType.Fade:
-                fadeSpeed = e.value == 1 ? -2.0f : 2.0f;
+                fadeSpeed = (e.value == 1 ? -1.0f : 1.0f) / (e.seconds > 0.0f ? e.seconds : 0.5f);
                 fadeAlpha = e.value == 1 ? 1.0f : 0.0f;
                 break;
             case CutEventType.Pause:
@@ -450,7 +492,7 @@ public class CutscenePlayer : MonoBehaviour
                 break;
             case CutEventType.Sub:
                 subtitleIndex = (int)e.value;
-                subtitleTime = 3.0f;
+                subtitleTime = e.seconds > 0.0f ? e.seconds : 3.0f;
                 if (e.option == CutEventOption.MatchVoc)
                 {
                     subtitleTime = audioClip.length;
@@ -484,6 +526,33 @@ public class CutscenePlayer : MonoBehaviour
             ++eventIndex;
         }
         cutsceneTime += deltaTime;
+        Advance(deltaTime);
+    }
+
+    private void StartCut(CutEvent e)
+    {
+        int cutValue = (int)e.value;
+        string cutName = e.cutName.StartsWith("cs") ? e.cutName : $"cs{sceneIndex:D3}.n{cutValue:D2}";
+        ReadCutsFile(cutName);
+        frameNum = 0;
+        frameTime = 0.0f;
+        pauseTime = 0.0f;
+        loopCut = e.option == CutEventOption.Loop;
+        stopLoop = false;
+        matchVocTime = 0.0f;
+        if (e.option == CutEventOption.MatchVoc)
+        {
+            matchVocTime = audioClip.length - 0.5f;
+        }
+    }
+
+    /// <summary>Moves the fade, the subtitle and the film on by so many seconds.</summary>
+    private void Advance(float deltaTime)
+    {
+        if (deltaTime <= 0.0f)
+        {
+            return;
+        }
 
         fadeAlpha += fadeSpeed * deltaTime;
         fadeAlpha = Math.Clamp(fadeAlpha, 0.0f, 1.0f);
@@ -507,16 +576,15 @@ public class CutscenePlayer : MonoBehaviour
             }
         }
 
-        if (pauseTime > 0.0f)
+        // what the pause leaves of the time goes to the film
+        float filmTime = deltaTime - Mathf.Max(0.0f, pauseTime);
+        pauseTime -= deltaTime;
+        if (filmTime > 0.0f)
         {
-            pauseTime -= deltaTime;
-        }
-        else
-        {
-            frameTime += deltaTime;
-            while (frameTime > frameDuration)
+            frameTime += filmTime;
+            while (frameTime > secondsPerFrame)
             {
-                frameTime -= frameDuration;
+                frameTime -= secondsPerFrame;
                 // note, cuts seem to have an extra couple of frames at the end, unless looped
                 if (stopLoop)
                 {
@@ -725,6 +793,11 @@ public class CutscenePlayer : MonoBehaviour
         head.width = getShortAtAddress(cutsFile, 0x14);
         head.height = getShortAtAddress(cutsFile, 0x16);
         head.numFrames = getShortAtAddress(cutsFile, 0x40);
+        // Each film has its own rate, 4 to 10 frames a second; the original holds a frame 256 / rate whole ticks
+        // of its 256 Hz clock (UW.EXE 0x722a9, show_anm, CUTS.C).
+        secondsPerFrame = frameDuration > 0.0f
+            ? frameDuration
+            : 256 / Mathf.Max(1, getShortAtAddress(cutsFile, 0x44)) / 256.0f;
         addptr += 256; // past header and colour cycling
 
         DestroyFrames();
