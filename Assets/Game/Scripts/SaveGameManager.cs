@@ -305,9 +305,18 @@ public class SaveGameManager : MonoBehaviour
         return PlayerObject.Player != null && PlayerData.sData != null && LevelLoader.sLevelLoader != null
             && LevelLoader.sLevelLoader.loadedLevel > 0 && LevelLoader.sLevelLoader.loadedLevel != VoidLevel
             && !PlayerData.sData.dead
-            // not the half built world of a load that failed, on its way back to the title (fix 153)
-            && PlayerObject.Player != brokenPlayer;
+            // not the half built world of a load or a level that failed, on its way back to the title (fix 153)
+            && PlayerObject.Player != brokenPlayer
+            // a level that has lost its objects would be written empty, over the good save perhaps (fix 48)
+            && LevelHasObjects(LevelLoader.sLevelLoader.loadedLevel);
     }
+
+    /// <summary>Whether the level loaded has nothing on it, which alone of all refusals to save is damage (fix 48).</summary>
+    private static bool LevelLostItsObjects =>
+        LevelLoader.sLevelLoader != null && !LevelHasObjects(LevelLoader.sLevelLoader.loadedLevel);
+
+    /// <summary>The end of a message that the game could not be saved: the reason, when it is not the writing that failed.</summary>
+    public static string SaveFailureReason => LevelLostItsObjects ? ": the data may be corrupted." : ".";
 
     /// <summary>How long the quicksave key is dead after it has written one.</summary>
     /// <remarks>
@@ -329,6 +338,8 @@ public class SaveGameManager : MonoBehaviour
         failed = false;
         if (!CanSaveNow())
         {
+            // the one refusal the player cannot understand by himself
+            failed = LevelLostItsObjects;
             return null;
         }
 
@@ -651,7 +662,7 @@ public class SaveGameManager : MonoBehaviour
         // was saved through the save panel, which did not ask (fix 518).
         if (!CanSaveNow())
         {
-            Debug.LogError("Cannot save: there is no game to save, or the player is dead");
+            Debug.LogError("Cannot save: there is no game to save, the player is dead, or the level has no objects");
             return null;
         }
         if (string.IsNullOrWhiteSpace(slotName))
@@ -798,6 +809,12 @@ public class SaveGameManager : MonoBehaviour
     /// <summary>What the title tells the player after a load that failed halfway sent him back there.</summary>
     public const string LoadFailedMessage = "The save could not be loaded: the file may be damaged.";
 
+    /// <summary>What the title tells the player after a level that could not be built sent him back there.</summary>
+    public const string LevelFailedMessage = "The level could not be built: the game's data may be damaged.";
+
+    /// <summary>What the message scroll says after a load that found nothing saved for the level and built it anew.</summary>
+    private const string LevelRebuiltMessage = "This level was missing from the save and has been rebuilt.";
+
     /// <summary>
     /// Reads a save and parses it, touching nothing else: null when the file is missing, cut short or
     /// not a save (fix 153). A load reads first and only then takes the world apart, so a file that
@@ -872,7 +889,7 @@ public class SaveGameManager : MonoBehaviour
             
             // Ensure all levels with saved objects are initialized from lev.ark
             // (Geometry deactivation is handled in EnsureLevelInitialized to prevent physics interactions)
-            EnsureLevelsInitialized(saveData);
+            bool levelInSave = EnsureLevelsInitialized(saveData);
             
             // Ensure loadedLevel is set correctly after initializing all levels
             // (LoadLevelGeometry changes loadedLevel, so we need to restore it)
@@ -884,6 +901,14 @@ public class SaveGameManager : MonoBehaviour
             // the sex and the hand the next creation proposes first
             CreateCharacter.RememberLastPlayed();
             
+            // No save of a sound game has a level with nothing on it: this one lost its objects, or a hand changed its
+            // level. With the geometry alone it would stay empty for good (fix 48), so it is made anew from lev.ark.
+            if (!levelInSave)
+            {
+                Debug.LogWarning($"Slot '{slotName}' has no objects for level {saveData.currentLevel}: made again from lev.ark");
+                LevelLoader.sLevelLoader.CreateLevelObjects();
+            }
+
             // Restore world objects first so linked spells exist in objects[] before inventory
             // PostLoadInitialize (e.g. wands/sceptres recovering charges from a spell link).
             LoadingCoinsAtSixtyThree = !saveData.coinsKeepQuality;
@@ -905,7 +930,7 @@ public class SaveGameManager : MonoBehaviour
                 LevelLoader.RefillContainersCutAtTrigger();
             
             // Call PostLoadInitialize on all loaded objects
-            PostLoadInitializeAllLoadedObjects();
+            PostLoadInitializeAllLoadedObjects(levelInSave ? 0 : saveData.currentLevel);
             PostLoadInitializeCritterLootIfUnnamed();
             if (!saveData.goldthirstsGold)
             {
@@ -933,6 +958,10 @@ public class SaveGameManager : MonoBehaviour
             PlayerObject.Player?.GetComponent<PlayerEffectsController>()?.RestoreTrip(saveData.playerData.tripStage, saveData.playerData.tripTimer);
             TutorialManager.ResetSession();
             PlayerObject.Player?.StartAfterLoad();
+            if (!levelInSave)
+            {
+                Messages.Add(LevelRebuiltMessage);
+            }
             
             StartCoroutine(FreeWhatTheLoadLeft());
 
@@ -942,7 +971,7 @@ public class SaveGameManager : MonoBehaviour
         catch (System.Exception e)
         {
             Debug.LogError($"Loading slot '{slotName}' failed halfway, back to the title: {e}");
-            LeaveForTitleAfterFailedLoad();
+            LeaveForTitle(LoadFailedMessage);
             return false;
         }
 
@@ -961,33 +990,33 @@ public class SaveGameManager : MonoBehaviour
         yield return Resources.UnloadUnusedAssets();
     }
 
-    // The player of a world a failed load left half built: nothing is saved from it (CanSaveNow()). A
+    // The player of a world a failed load or level left half built: nothing is saved from it (CanSaveNow()). A
     // new game or a load makes another player, so this needs no clearing.
     private PlayerObject brokenPlayer;
 
-    // A load failed halfway and the title has not said so yet (TakeLoadFailure()).
-    private static bool loadFailed;
+    // Why the game went back to the title, until the title says it (TakeFailure()).
+    private static string failure;
 
     /// <summary>
-    /// After a load that failed halfway: the clock running again, and the World scene loaded anew, the
-    /// way the game menu's Main Menu and a death go back to the title. The title then opens Journey
-    /// Onward with <see cref="LoadFailedMessage"/>.
+    /// After a load or a level that failed halfway: the clock running again, and the World scene loaded
+    /// anew, the way the game menu's Main Menu and a death go back to the title. The title then opens
+    /// Journey Onward with the message.
     /// </summary>
-    private void LeaveForTitleAfterFailedLoad()
+    public void LeaveForTitle(string message)
     {
         brokenPlayer = PlayerObject.Player;
-        loadFailed = true;
+        failure = message;
         LoadingCoinsAtSixtyThree = false;
         Time.timeScale = 1.0f;
         SceneManager.LoadScene("World");
     }
 
-    /// <summary>True once after a load failed halfway and sent the game back to the title.</summary>
-    public static bool TakeLoadFailure()
+    /// <summary>What sent the game back to the title, told once; null when nothing failed.</summary>
+    public static string TakeFailure()
     {
-        bool failed = loadFailed;
-        loadFailed = false;
-        return failed;
+        string message = failure;
+        failure = null;
+        return message;
     }
 
     private const string SaveExtension = ".json.gz";
@@ -2429,7 +2458,8 @@ public class SaveGameManager : MonoBehaviour
         }
     }
     
-    private void PostLoadInitializeAllLoadedObjects()
+    /// <param name="rebuiltLevel">The level just made from lev.ark, whose objects are new and not restored; 0 for none.</param>
+    private void PostLoadInitializeAllLoadedObjects(int rebuiltLevel)
     {
         // Find all LevelObjects in the scene (including inactive ones)
         LevelObject[] levelObjects = FindObjectsByType<LevelObject>(FindObjectsInactive.Include, FindObjectsSortMode.None);
@@ -2450,7 +2480,7 @@ public class SaveGameManager : MonoBehaviour
             // Only initialize if object is in worldObj OR is enabled
             if (inWorldObj || obj.gameObject.activeSelf)
             {
-                obj.PostLoadInitialize(restoredFromSave: true);
+                obj.PostLoadInitialize(restoredFromSave: !(inWorldObj && obj.levelIndex == rebuiltLevel));
             }
         }
         
@@ -2619,7 +2649,8 @@ public class SaveGameManager : MonoBehaviour
         }
     }
 
-    private void EnsureLevelsInitialized(SaveGameData saveData)
+    /// <summary>Builds the geometry of every level the save has objects for, and of its own. Whether it has any for its own.</summary>
+    private bool EnsureLevelsInitialized(SaveGameData saveData)
     {
         HashSet<int> levelsWithObjects = new HashSet<int>();
         
@@ -2646,6 +2677,7 @@ public class SaveGameManager : MonoBehaviour
             }
         }
         
+        bool hasCurrent = levelsWithObjects.Contains(saveData.currentLevel);
         if (saveData.currentLevel >= 1 && saveData.currentLevel < LevelLoader.sLevelLoader.levels.Length)
         {
             levelsWithObjects.Add(saveData.currentLevel);
@@ -2659,6 +2691,7 @@ public class SaveGameManager : MonoBehaviour
             }
         }
         EnsureLevelInitialized(saveData.currentLevel, saveData.currentLevel);
+        return hasCurrent;
     }
 
     private void EnsureLevelInitialized(int level, int currentLevel)

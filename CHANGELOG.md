@@ -2,6 +2,8 @@
 
 ## Next release
 
+- A save whose level has lost everything on it, stairs, doors and creatures, is repaired when you load it: the level comes back as new, with your character, your pack and the other levels as you saved them. And if the game's data are damaged, a copy cut short for instance, a level that cannot be built takes you back to the title and says so, instead of leaving you in an empty one or freezing.
+
 - Creatures that cast from afar take their time between two spells by the original's rule, a chance four times a second, so the next one comes when you do not expect it. An imp or a fire elemental casts a little less often than it did, though still more often than in the original; an acid slug spits more often, as there.
 
 - On a screen wider than 16:9 the interface can stand in the middle, where it is read without turning your head: the flasks, the compass, the panels and the menus, which are no longer stretched. It does so by itself from 21:9 up; *Interface on wide screens*, in the display options, changes it. The title menu has the same sharp rock behind it as the other title pages.

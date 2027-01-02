@@ -422,14 +422,15 @@ public class FrontEnd : MonoBehaviour
             FadeIn();
             SelectFirstMenuItem();
             state = EState.Menu;
-            // Back here from a load that failed halfway (fix 153): Journey Onward at once, saying so, so that another
+            // Back here from a load or a level that failed halfway (fixes 153 and 152): Journey Onward at once, saying so, so that another
             // save can be chosen. With no fade-in, which runs only on the menu. If no save is left, its list says so,
             // and closing it leaves the menu without Journey Onward.
-            if (SaveGameManager.TakeLoadFailure())
+            string failure = SaveGameManager.TakeFailure();
+            if (failure != null)
             {
                 fadeAlpha = 0.0f;
                 OpenLoadMenu();
-                titleLoad.Refuse(SaveGameManager.LoadFailedMessage);
+                titleLoad.Refuse(failure);
             }
             break;
         case EState.Menu:

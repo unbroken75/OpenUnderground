@@ -686,13 +686,11 @@ public class LevelLoader : MonoBehaviour
             SaveGameManager.sInstance.RequestAutoSaveForLevel(level);
         }
         
-        // Load geometry/environment first
-        LoadLevelGeometry(level);
-        
-        // If level was already loaded, LoadLevelGeometry woke up objects and returned early
+        // If level was already loaded, LoadLevelGeometry wakes up objects and returns early
         // Don't create objects again, but still recreate lava lights
         if (wasAlreadyLoaded)
         {
+            LoadLevelGeometry(level);
             CreateLavaLights();
             DynamicLights.CreateWallLights();
             // after Armageddon every arrival empties the level (UW.EXE 0x80d16, do_level_hacks, GAMEWRAP.C)
@@ -701,15 +699,52 @@ public class LevelLoader : MonoBehaviour
             return;
         }
         
-        // Now create objects from lev.ark (moving platforms, lava lights, and all objects)
-        CreateMovingPlatforms(movableTiles);
-
-        // objects need the geo to prevent them falling through the floor
-        CreateObjects();
+        // Load geometry/environment first, then create objects from lev.ark (moving platforms and all objects)
+        try
+        {
+            LoadLevelGeometry(level);
+            CreateLevelObjects();
+        }
+        catch (Exception e)
+        {
+            // levels[level] may be there already, so a later visit would take the level for a finished one and a save
+            // would keep it half built for good: back to the title, as after a load that failed (fix 152). Thrown again,
+            // for the caller not to go on in it.
+            Debug.LogError($"Building level {level} failed halfway, back to the title: {e.Message}");
+            if (SaveGameManager.sInstance != null)
+            {
+                SaveGameManager.sInstance.LeaveForTitle(SaveGameManager.LevelFailedMessage);
+            }
+            throw;
+        }
 
         CreateLavaLights();
         DynamicLights.CreateWallLights();
         Magic.SweepAfterArmageddon();
+    }
+
+    /// <summary>
+    /// Everything lev.ark puts on the level whose geometry LoadLevelGeometry() has just built: when it is entered for
+    /// the first time, and when a save holds nothing for it (SaveGameManager.LoadGameFromSlot()).
+    /// </summary>
+    public void CreateLevelObjects()
+    {
+        CreateMovingPlatforms(movableTiles);
+
+        // objects need the geo to prevent them falling through the floor
+        CreateObjects();
+    }
+
+    /// <summary>
+    /// Notes an object met along a list of the level's. One met twice means that the list comes round on itself, as no
+    /// good lev.ark has: followed on, it froze the game. The level then fails as one that cannot be built.
+    /// </summary>
+    private static void NoteInList(HashSet<int> met, int objectIndex)
+    {
+        if (!met.Add(objectIndex))
+        {
+            throw new System.IO.InvalidDataException($"lev.ark is damaged: a list of objects of level {sLevelLoader.loadedLevel} comes round on itself at {objectIndex}");
+        }
     }
 
     /// <summary>
@@ -908,14 +943,17 @@ public class LevelLoader : MonoBehaviour
     List<Tile> FindMovableTiles()
     {
         List<Tile> tiles = new List<Tile>();
+        HashSet<int> met = new HashSet<int>();
         for (int y = 0; y < 64; ++y)
         {
             for (int x = 0; x < 64; ++x)
             {
                 Tile t = levels[loadedLevel].tiles[x, y];
                 int o = t.firstObject;
+                met.Clear();
                 while (o > 0)
                 {
+                    NoteInList(met, o); // here for the walks after this one too, which follow the same lists
                     ushort[] objData = ReadObjectData(o);
                     int type = objData[0] & 511;
                     if (type == 387) // a do trap
@@ -1087,7 +1125,12 @@ public class LevelLoader : MonoBehaviour
         plat.UpdateMaterialIndices(floorMatIndex, wallMatIndex);
     }
 
-    public static void FillContainer(UUObject obj)
+    /// <summary>
+    /// Puts into a container what its list in lev.ark holds, and into the containers among it. In a damaged lev.ark a
+    /// list that comes round on itself, or a container inside itself, ends where it would begin again:
+    /// <paramref name="met"/> is what the containers around this one have already given.
+    /// </summary>
+    public static void FillContainer(UUObject obj, HashSet<int> met = null)
     {
         if (sLevelLoader.loadedLevel == 9) // containers borked on level 9
         {
@@ -1102,7 +1145,8 @@ public class LevelLoader : MonoBehaviour
 
         obj.contents = new List<UUObject>();
         int child = obj.link;
-        while (child != 0)
+        met ??= new HashSet<int> { obj.objectIndex };
+        while (child != 0 && met.Add(child))
         {
             EObjectType childType = (EObjectType)sLevelLoader.GetObjectType(child);
 
@@ -1147,7 +1191,7 @@ public class LevelLoader : MonoBehaviour
                 // If the child object is itself a container, fill its contents recursively
                 if (childObj.getClass == UUObject.EClass.Containers && (childObj.contents == null || childObj.contents.Count == 0))
                 {
-                    LevelLoader.FillContainer(childObj);
+                    LevelLoader.FillContainer(childObj, met);
                 }
 
                 child = childObj.chainIndex;
@@ -1386,8 +1430,10 @@ public class LevelLoader : MonoBehaviour
                     if (obj.isCritter)
                     {
                         int child = obj.link;
+                        HashSet<int> met = new HashSet<int>();
                         while (child != 0)
                         {
+                            NoteInList(met, child);
                             UUObject childObj = CreateObject(child);
                             if (childObj == null)
                             {

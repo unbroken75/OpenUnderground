@@ -413,7 +413,7 @@ public class SaveLoadGUI : MonoBehaviour, IGameMenuHost
                 if (!SaveGameManager.sInstance.SaveGameToSlot(slotFileName, saveName))
                 {
                     Page.Refresh();
-                    Menu.Tell("The game could not be saved.");
+                    Menu.Tell("The game could not be saved" + SaveGameManager.SaveFailureReason);
                     return;
                 }
                 Utils.PlayClip2d(diskSound, false);
@@ -511,7 +511,7 @@ public class SaveLoadGUI : MonoBehaviour, IGameMenuHost
         else if (failed)
         {
             // a write that failed says so, in red: it said nothing, and the player believed the game saved (fix 517)
-            Messages.AddWarning("The game could not be quicksaved.");
+            Messages.AddWarning("The game could not be quicksaved" + SaveGameManager.SaveFailureReason);
         }
     }
 
