@@ -2,6 +2,8 @@
 
 ## Next release
 
+- The tutorial tells more, each thing the first time it is of use: bags, weapons and armor, runes, items that belong to someone, talking and bartering, swimming and what the water takes, why you slow down in a fight, the map, lights, food and sleep, sprinting, walking quietly, tracking, repairing and the quicksave. A hint stays until you have done what it says, and an option turns them off.
+
 - When a fight, an alarm or a talk ends and silence follows, the music fades out instead of being cut. A track of your own, an mp3 for instance, fades under the one that follows.
 
 - The achievement for talking with everyone can be earned: it also asked for people who are not in the game.

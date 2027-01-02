@@ -1269,6 +1269,7 @@ public partial class Conversation
         case "do_offer":
             {
                 Critter.ETradeResult tradeResult = npc.TryTrade();
+                TutorialManager.NotifyDone(ETutorialStep.Barter);
                 AddDelayedText(MakeSubstitutions(mem[Arg((int)tradeResult)]));
                 // Scripts treat result as 1 = leave barter, 0 = stay (uw-formats). Only a deal made returns 1, as in
                 // UW.EXE 0x6b69f (do_offer, BARTER.C): a weary trader keeps the player in the barter, where every

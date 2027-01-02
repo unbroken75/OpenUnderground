@@ -904,6 +904,11 @@ public class UUObject : LevelObject
         // seems the ownership is pretty broad - just a race
         if (DataLoader.sDataLoader.comObjProps[(int)type].canBeOwned || type == EObjectType.DoTrap)
         {
+            if (Critter.TheftMatters(ownerIndex & 63))
+            {
+                TutorialManager.NotifyDone(ETutorialStep.OwnedItem);
+            }
+
             // Counted from the object, and looked at 12 height units (an eighth of a floor step each)
             // above it (UW.EXE 0x71727).
             Critter.TheftCheck(ownerIndex & 63, transform.position + 12.0f / 8.0f * Tile.yScale * Vector3.up);

@@ -190,6 +190,7 @@ public class Armour : UUObject
     
     public override EEquipAction Equip()
     {
+        TutorialManager.NotifyArmourWorn(this);
         if (isEnchanted)
         {
             if (!isLinked)

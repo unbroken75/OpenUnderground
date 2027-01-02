@@ -449,6 +449,12 @@ public class Magic : MonoBehaviour
         return GameActions.PadWorld.Cancel.WasPressedThisFrame();
     }
 
+    /// <summary>Whether the rune bag has In and Lor, the runes of Light.</summary>
+    public bool HasRunesOfLight()
+    {
+        return HasAllRunesForSpell("IL");
+    }
+
     /// <summary>True when the player owns the runes for a first-circle spell and has at least 3 mana.</summary>
     public bool CanBuildFirstCircleSpell()
     {

@@ -158,6 +158,7 @@ public class Food : UUObject
 
         PlayerData.sData.hunger = Mathf.Max(0, PlayerData.sData.hunger - foodValue);
         Utils.PlayClip2d(eat);
+        TutorialManager.NotifyDone(ETutorialStep.Food);
 
         CastEnchantmentOnEating();
 

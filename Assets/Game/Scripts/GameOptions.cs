@@ -144,6 +144,9 @@ public static class GameOptions
         new(EOptionSection.General, "Options_AutoSave", "Autosave on a new level",
             "<b>Enabled:</b> the game saves by itself the first time you set foot on a level.\n<b>Disabled:</b> only the quicksave and the saves you make yourself are written.",
             EOptionKind.Toggle, 1f),
+        new(EOptionSection.General, PlayerInput.TutorialHintsKey, "Tutorial hints",
+            "<b>Enabled:</b> short hints at the top of the screen explain the controls and the rules the first time you need them.\n<b>Disabled:</b> no hints; those not seen yet wait, and come back if you enable it again.",
+            EOptionKind.Toggle, 1f),
 
         new(EOptionSection.Display, ScreenOptions.MonitorKey, "Monitor",
             "Which monitor the game is shown on. Choosing another moves the game there, at that monitor's own size in Fullscreen. A, Enter or a click opens the list.\nAfter a change the game asks whether to keep it, and goes back by itself after 10 seconds.",

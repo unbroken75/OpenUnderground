@@ -2386,6 +2386,7 @@ public class Inventory : MonoBehaviour
         viewIndex = Mathf.Clamp(closed & ~3, 0, MaxViewIndex(GetCurrentListInternal().Count));
         index = viewIndex;
         Utils.PlayClip2d(open);
+        TutorialManager.NotifyDone(ETutorialStep.Bag);
     }
 
     public void BackOutOfContainer()

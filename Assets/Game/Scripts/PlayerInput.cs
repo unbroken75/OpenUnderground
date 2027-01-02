@@ -163,6 +163,14 @@ public static class PlayerInput
     /// </summary>
     public static bool AutoSave => PlayerPrefs.GetInt("Options_AutoSave", 1) == 1;
 
+    public const string TutorialHintsKey = "Options_TutorialHints";
+
+    /// <summary>
+    /// Whether the tutorial's hints are shown (TutorialManager). On unless the player turns it off. Off, those not
+    /// seen yet wait, and come back when it is turned on again.
+    /// </summary>
+    public static bool TutorialHints => PlayerPrefs.GetInt(TutorialHintsKey, 1) == 1;
+
     /// <summary>
     /// Whether the Search, Traps and Track skills roll by themselves every few seconds and report a
     /// hidden door, a trapped object or the creatures nearby. On unless the player turns it off. Off,

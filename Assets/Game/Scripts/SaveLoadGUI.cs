@@ -506,6 +506,7 @@ public class SaveLoadGUI : MonoBehaviour, IGameMenuHost
         {
             Utils.PlayClip2d(diskSound, false);
             Messages.Add("Quicksaved.");
+            TutorialManager.NotifyDone(ETutorialStep.Quicksave);
         }
         else if (failed)
         {
