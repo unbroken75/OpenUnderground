@@ -233,7 +233,7 @@ public class FrontEnd : MonoBehaviour
         }
 
         menuIndex = index;
-        Rect item = GetMenuItemRectGui(index, Screen.width / 320.0f, Screen.height / 200.0f);
+        Rect item = GetMenuItemRectGui(index, UiScale.Area.width / 320.0f, Screen.height / 200.0f);
         WarpMouseToGui(item.center);
     }
 
@@ -716,7 +716,7 @@ public class FrontEnd : MonoBehaviour
             {
                 fontSize = Mathf.RoundToInt(buttonLabelStyle.fontSize * scale), alignment = TextAnchor.MiddleRight, wordWrap = false
             };
-            GUI.Label(new Rect(row.x, row.y, Screen.safeArea.xMax - 40f * scale - row.x, row.height), credits.PageText, number);
+            GUI.Label(new Rect(row.x, row.y, UiScale.Area.xMax - 40f * scale - row.x, row.height), credits.PageText, number);
         }
         GUI.color = previous;
     }
@@ -863,7 +863,7 @@ public class FrontEnd : MonoBehaviour
         Texture t = buttons[2 * slot];
         float w = t.width * xs * MenuItemScale;
         float h = t.height * ys * MenuItemScale;
-        return new Rect(160 * xs - w / 2f, MenuRowY(i) * ys - h / 2f, w, h);
+        return new Rect(UiScale.Area.center.x - w / 2f, MenuRowY(i) * ys - h / 2f, w, h);
     }
 
     private void SetMenuIndex(int newIndex)
@@ -923,7 +923,7 @@ public class FrontEnd : MonoBehaviour
         if (ignoreHover && !(m.leftButton.wasPressedThisFrame || m.rightButton.wasPressedThisFrame))
             return;
 
-        float xs = Screen.width / 320.0f;
+        float xs = UiScale.Area.width / 320.0f;
         float ys = Screen.height / 200.0f;
         Vector2 guiMouse = GuiInput.ScreenToGuiMouse(m.position.ReadValue());
         if (!PointerTakesSelection(m, guiMouse))
@@ -1082,16 +1082,93 @@ public class FrontEnd : MonoBehaviour
 
     // the pictures as large as the screen, enlarged by whole steps as the setting Pixel art says (UiScale.PixelArtTexture())
     private static readonly UiScale.PixelArtCanvas pageBackgroundCanvas = new UiScale.PixelArtCanvas();
-    private static readonly UiScale.PixelArtCanvas openingScreenCanvas = new UiScale.PixelArtCanvas();
 
-    private void DrawOpeningScreenCropped(Rect frontEndRect)
+    // --- The title's letters alone ---------------------------------------------------------
+    //
+    // The opening picture is the rock of the other pages with the title on it. The menu draws the rock as those pages do,
+    // in its high resolution picture and never stretched, and only the title is the original's (the user's choice, 2
+    // January 2027): cut out of the picture, the rows the letters and their shadow are on, the rest clear.
+
+    private const int OpeningLogoTop = 28;
+    private const int OpeningLogoRows = 38;
+    private static readonly UiScale.PixelArtCanvas openingLogoCanvas = new UiScale.PixelArtCanvas();
+    // not serialized: the Editor, when it reloads the scripts, gives a private array of a component in a scene back empty and
+    // not null, and "make it once if null" never runs
+    [System.NonSerialized] private Texture2D[] openingLogo;
+    [System.NonSerialized] private bool[] openingLogoMask;
+
+    /// <summary>
+    /// Draws the title's letters where the original's picture would have them if it filled <paramref name="area"/> without
+    /// its top rows, left out so that the title stands higher.
+    /// </summary>
+    private void DrawOpeningLogo(Rect area)
     {
-        float visibleVirtualHeight = OpeningScreenVirtualHeight - OpeningScreenCropTop;
-        float uvHeight = visibleVirtualHeight / OpeningScreenVirtualHeight;
-        // Crop top rows in UV space, stretch the remainder across the full screen rect.
-        Texture picture = UiScale.PixelArtTexture(openingScreen[palCycle], frontEndRect.width, frontEndRect.height / uvHeight,
-            openingScreenCanvas);
-        GUI.DrawTextureWithTexCoords(frontEndRect, picture, new Rect(0f, 0f, 1f, uvHeight));
+        float row = area.height / (OpeningScreenVirtualHeight - OpeningScreenCropTop);
+        Rect r = new Rect(area.x, area.y + (OpeningLogoTop - OpeningScreenCropTop) * row, area.width, OpeningLogoRows * row);
+        GUI.DrawTexture(r, UiScale.PixelArtTexture(OpeningLogo(palCycle), r.width, r.height, openingLogoCanvas));
+    }
+
+    /// <summary>The letters of a frame of the opening picture, made the first time it is drawn.</summary>
+    private Texture2D OpeningLogo(int frame)
+    {
+        openingLogo ??= new Texture2D[openingScreen.Length];
+        if (openingLogo[frame] == null)
+        {
+            openingLogoMask ??= ReadOpeningLogoMask();
+            // rows from the bottom, as the mask's
+            Color[] pixels = openingScreen[frame].GetPixels(0, 200 - OpeningLogoTop - OpeningLogoRows, 320, OpeningLogoRows);
+            for (int i = 0; i < pixels.Length; ++i)
+            {
+                // a clear pixel keeps the rock's colour, so that a softened edge does not darken
+                pixels[i].a = openingLogoMask[i] ? 1f : 0f;
+            }
+            Texture2D letters = new Texture2D(320, OpeningLogoRows, TextureFormat.RGBA32, mipChain: false)
+            {
+                filterMode = FilterMode.Point,
+                wrapMode = TextureWrapMode.Clamp
+            };
+            letters.SetPixels(pixels);
+            letters.Apply();
+            openingLogo[frame] = letters;
+        }
+        return openingLogo[frame];
+    }
+
+    /// <summary>
+    /// Which pixels are the title's, told by their colour's place in the palette: the letters have 64 to 191, which the
+    /// rock never uses; their shadow is the black up to two pixels right of them and three below; the two small marks are
+    /// the light pixels in their boxes.
+    /// </summary>
+    private static bool[] ReadOpeningLogoMask()
+    {
+        Stream picture = new Stream("../Data/opscr.byt");
+        byte[,] index = new byte[320, OpeningLogoTop + OpeningLogoRows];
+        for (int y = 0; y < index.GetLength(1); ++y)
+        {
+            for (int x = 0; x < 320; ++x)
+            {
+                index[x, y] = picture.GetByte();
+            }
+        }
+
+        bool Letter(int x, int y) => index[x, y] >= 64 && index[x, y] < 192;
+        bool[] mask = new bool[320 * OpeningLogoRows];
+        for (int i = 0; i < mask.Length; ++i)
+        {
+            int x = i % 320;
+            int y = OpeningLogoTop + OpeningLogoRows - 1 - i / 320;
+            mask[i] = Letter(x, y)
+                || (index[x, y] == 231 && x >= 115 && x <= 122 && y >= 31 && y <= 39)
+                || (index[x, y] == 228 && x >= 295 && x <= 303 && y >= 32 && y <= 35);
+            for (int dx = 0; dx <= 2 && !mask[i] && index[x, y] == 0; ++dx)
+            {
+                for (int dy = 0; dy <= 3; ++dy)
+                {
+                    mask[i] |= x >= dx && y >= dy && Letter(x - dx, y - dy);
+                }
+            }
+        }
+        return mask;
     }
 
     private void OnGUI()
@@ -1107,9 +1184,10 @@ public class FrontEnd : MonoBehaviour
             {
                 Rect frontEndRect = Screen.safeArea;
                 GuiInput.RegisterBlockingRect(frontEndRect);
-                float xs = Screen.width / 320.0f;
+                float xs = UiScale.Area.width / 320.0f;
                 float ys = Screen.height / 200.0f;
-                DrawOpeningScreenCropped(frontEndRect);
+                DrawPageBackground(achievementsBackground);
+                DrawOpeningLogo(UiScale.Area);
 
                 if (state == EState.Menu)
                 {
@@ -1129,11 +1207,11 @@ public class FrontEnd : MonoBehaviour
                         Texture t = dropShadows[slot];
                         // Half the height as a float, as MenuRowY() takes it: with t.height / 2 an image of odd
                         // height - three of the original's - stood half a row low, off the even baselines.
-                        Rect r = new Rect(160 * xs - (t.width / 2 - 1) * xjs, MenuRowY(i) * ys - (t.height / 2f - 3) * yjs, t.width * xjs, t.height * yjs);
+                        Rect r = new Rect(UiScale.Area.center.x - (t.width / 2 - 1) * xjs, MenuRowY(i) * ys - (t.height / 2f - 3) * yjs, t.width * xjs, t.height * yjs);
                         GUI.DrawTexture(r, UiScale.PixelArtTexture(t, r.width, r.height), ScaleMode.StretchToFill, true);
 
                         t = buttons[2 * slot + (menuIndex == i ? 1 : 0)];
-                        r = new Rect(160 * xs - t.width / 2 * xjs, MenuRowY(i) * ys - t.height / 2f * yjs, t.width * xjs, t.height * yjs);
+                        r = new Rect(UiScale.Area.center.x - t.width / 2 * xjs, MenuRowY(i) * ys - t.height / 2f * yjs, t.width * xjs, t.height * yjs);
                         GUI.DrawTexture(r, UiScale.PixelArtTexture(t, r.width, r.height), ScaleMode.StretchToFill, true);
                     }
                     
@@ -1154,7 +1232,7 @@ public class FrontEnd : MonoBehaviour
                 float titleBottom = DrawPageTitle("Achievements");
                 // draw all achievements is here, between the title and the footer
                 string numAchieved = ach.DrawAllAchievements(revealAchievements, titleBottom, Screen.height - UiScale.S(50));
-                GUI.Label(UiScale.R(50, UiScale.Height - 50, 100, 24), numAchieved, UiScale.Style(buttonLabelStyle));
+                GUI.Label(UiScale.R(UiScale.SideGap + 50, UiScale.Height - 50, 100, 24), numAchieved, UiScale.Style(buttonLabelStyle));
 
                 bool useGamepadIcons = GameInput.LastActiveDevice == GameInputDevice.Gamepad;
 
@@ -1167,10 +1245,10 @@ public class FrontEnd : MonoBehaviour
                 Rect toggleTextRect = UiScale.R(UiScale.Width / 2 - 60, UiScale.Height - 50, 240, 24);
                 GUI.Label(toggleTextRect, label, UiScale.Style(buttonLabelStyle));
 
-                Rect backIconRect = UiScale.R(UiScale.Width - 140, UiScale.Height - 50, 24, 24);
+                Rect backIconRect = UiScale.R(UiScale.Width - UiScale.SideGap - 140, UiScale.Height - 50, 24, 24);
                 Texture2D backIcon = useGamepadIcons ? PadGlyphs.Face(bButton) : escapeKeyTexture;
                 GUI.DrawTexture(backIconRect, backIcon);
-                Rect backTextRect = UiScale.R(UiScale.Width - 100, UiScale.Height - 50, 100, 24);
+                Rect backTextRect = UiScale.R(UiScale.Width - UiScale.SideGap - 100, UiScale.Height - 50, 100, 24);
                 GUI.Label(backTextRect, "Back", UiScale.Style(buttonLabelStyle));
 
                 // Mouse click support: click on icon or text.

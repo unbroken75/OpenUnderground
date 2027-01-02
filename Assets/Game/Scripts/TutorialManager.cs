@@ -1415,7 +1415,7 @@ public class TutorialManager : MonoBehaviour
 
         // laid out in reference pixels (UiScale) and measured with the style at its reference size
         const float maxTextWidthFraction = 0.55f;
-        float textWidth = UiScale.Width * maxTextWidthFraction;
+        float textWidth = (UiScale.Width - 2f * UiScale.SideGap) * maxTextWidthFraction;
         const float padX = 16f;
         GUIStyle style = textStyle;
         if (activeStep == ETutorialStep.Barter)

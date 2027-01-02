@@ -893,18 +893,20 @@ public class Achievements : MonoBehaviour
         float y = UiScale.Height - 180;
         foreach (AchievementDisplay disp in displayed)
         {
-            float x = UiScale.Width - 350;
-            switch (disp.phase)
+            float x = UiScale.Width - UiScale.SideGap - 350;
+            float rowY = y;
+            float away = disp.phase == EDisplayPhase.SlideIn ? 1 - disp.time : disp.phase == EDisplayPhase.SlideOut ? disp.time : 0;
+            if (UiScale.SideGap > 0)
             {
-            case EDisplayPhase.SlideIn:
-                x += (1 - disp.time) * 350;
-                break;
-            case EDisplayPhase.SlideOut:
-                x += disp.time * 350;
-                break;
+                // the side is far away: up from the bottom, as the panels come down from the top (PlayerPanelState.SlideTop())
+                rowY += away * (UiScale.Height - y);
+            }
+            else
+            {
+                x += away * 350;
             }
 
-            Rect r = UiScale.R(x, y, 340, 45);
+            Rect r = UiScale.R(x, rowY, 340, 45);
             GUI.Label(r, achievementNames[disp.index], UiScale.Style(titleStyle));
             GUI.Label(r, achievementDescs[disp.index], UiScale.Style(textStyle));
 

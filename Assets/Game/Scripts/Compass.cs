@@ -146,11 +146,11 @@ namespace Game.Scripts
             // screen pixels as the rest of the map does.
             bool onMap = (PlayerObject.Player.controlsDisabled & (EControlMask.Map)) > 0;
             float s = onMap ? 1.0f : UiScale.Factor;
-            float x = s * (UiScale.Width - 260);
+            float x = s * (UiScale.Width - UiScale.SideGap - 260);
             float y = s * (UiScale.Height - 90);
             if (onMap)
             {
-                x = Screen.width - 42 * Screen.width / 320 - 3 * partialTex.width / 2;
+                x = UiScale.Area.xMax - 42 * UiScale.Area.width / 320 - 3 * partialTex.width / 2;
                 y = Screen.height - 12 * Screen.height / 200 - 3 * partialTex.height / 2;
             }
             Rect baseRect = new Rect(x, y, s * 3 * partialTex.width, s * 3 * partialTex.height);

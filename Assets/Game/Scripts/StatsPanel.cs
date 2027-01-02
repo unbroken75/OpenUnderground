@@ -179,9 +179,9 @@ public class StatsPanel : MonoBehaviour
     {
         float w = ScaleX * (background.width - CropRight);
         float h = ScaleY * (background.height - CropTop - CropBottom);
-        float slide = lerpIn * (w + PlayerPanelState.PanelMargin);
+        float slide = PlayerPanelState.SlideAcross(lerpIn) * (w + PlayerPanelState.PanelMargin + UiScale.SideGap);
         float x = onLeft ? slide - w : UiScale.Width - slide;
-        return new Rect(x, PlayerPanelState.PanelMargin, w, h);
+        return new Rect(x, PlayerPanelState.SlideTop(lerpIn, h), w, h);
     }
 
     private bool statsAnalogTriggerWasHeld;

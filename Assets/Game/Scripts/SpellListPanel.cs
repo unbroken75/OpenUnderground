@@ -160,8 +160,8 @@ public class SpellListPanel
     {
         float w = ScaleX * SheetWidth;
         float h = ScaleY * SheetHeight;
-        float x = UiScale.Width - lerpIn * (w + PlayerPanelState.PanelMargin);
-        return new Rect(x, PlayerPanelState.PanelMargin, w, h);
+        float x = UiScale.Width - PlayerPanelState.SlideAcross(lerpIn) * (w + PlayerPanelState.PanelMargin + UiScale.SideGap);
+        return new Rect(x, PlayerPanelState.SlideTop(lerpIn, h), w, h);
     }
 
     /// <summary>

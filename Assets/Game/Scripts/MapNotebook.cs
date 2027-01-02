@@ -432,7 +432,8 @@ public class MapNotebook
     /// <summary>The page's list, from OnGUI, in the map's ink and its highlight for what the quill is on.</summary>
     public void Draw(Color ink, Color highlight)
     {
-        float sx = Screen.width / 320.0f;
+        Rect page = UiScale.Area;
+        float sx = page.width / 320.0f;
         float sy = Screen.height / 200.0f;
         // sized by the shorter side, so that a line that fits on a screen of the map's shape fits on any
         float scale = Mathf.Min(sx, sy);
@@ -450,7 +451,7 @@ public class MapNotebook
         };
         Color faded = new Color(ink.r, ink.g, ink.b, ink.a * FadedAlpha);
 
-        Rect view = new Rect(ViewLeft * sx, ViewTop * sy, (ViewRight - ViewLeft) * sx, ViewHeight * sy);
+        Rect view = new Rect(page.x + ViewLeft * sx, ViewTop * sy, (ViewRight - ViewLeft) * sx, ViewHeight * sy);
         GUI.BeginGroup(view);
         for (int i = 0; i < rows.Count; i++)
         {

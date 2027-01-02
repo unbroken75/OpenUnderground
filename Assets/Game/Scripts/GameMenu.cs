@@ -1631,6 +1631,7 @@ public sealed class GameMenu
             GUI.color = previous;
         }
 
+        // the panel as wide as the screen, what is on it within the middle of a wide one
         Rect panel = new Rect(Margin, Margin, W - 2 * Margin, H - 2 * Margin);
         DrawWood(panel);
 
@@ -1640,7 +1641,7 @@ public sealed class GameMenu
         bool mouseMoved = (mousePos - lastMouse).sqrMagnitude > 0.25f;
         lastMouse = mousePos;
 
-        float innerX = Margin + Padding;
+        float innerX = UiScale.SideGap + Margin + Padding;
         float innerW = W - 2 * innerX;
         float tabsY = Margin + 14f;
 

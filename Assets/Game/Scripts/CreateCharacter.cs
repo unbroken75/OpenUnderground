@@ -599,7 +599,12 @@ public class CreateCharacter : MonoBehaviour
 
     private int screenX(int x)
     {
-        return Screen.width * x / 320;
+        return (int)UiScale.Area.x + spanX(x);
+    }
+
+    private int spanX(int width)
+    {
+        return (int)UiScale.Area.width * width / 320;
     }
 
     private int screenY(int y)
@@ -614,7 +619,7 @@ public class CreateCharacter : MonoBehaviour
 
     private void GuiLabel(int x, int y, int w, int h, string text, GUIStyle textStyle)
     {
-        GUI.Label(new Rect(screenX(x), screenY(y), screenX(w), screenY(h)), text, textStyle);
+        GUI.Label(new Rect(screenX(x), screenY(y), spanX(w), screenY(h)), text, textStyle);
     }
 
     private static Texture2D boxTex;
@@ -655,7 +660,7 @@ public class CreateCharacter : MonoBehaviour
     {
         int sx = screenX(x);
         int sy = screenY(y);
-        int w = screenX(67);
+        int w = spanX(67);
         int h = screenY(16);
 
         GUI.DrawTexture(new Rect(sx,  sy, w, h), UiScale.PixelArtTexture(buttons[0], w, h), ScaleMode.StretchToFill);
@@ -669,7 +674,7 @@ public class CreateCharacter : MonoBehaviour
 
     private Rect ButtonRect(int x, int y)
     {
-        return new Rect(screenX(x), screenY(y), screenX(67), screenY(16));
+        return new Rect(screenX(x), screenY(y), spanX(67), screenY(16));
     }
 
     // Set by Update() for the frame: the pointer moved, or one of its buttons went down, with the mouse and keyboard in use.
@@ -718,7 +723,9 @@ public class CreateCharacter : MonoBehaviour
         descriptionStyle.fontSize = Screen.height / 30;
 
         GuiInput.RegisterBlockingRect(Screen.safeArea);
-        GUI.DrawTexture(Screen.safeArea, UiScale.PixelArtTexture(background, Screen.safeArea.width, Screen.safeArea.height, backgroundCanvas),
+        Rect area = UiScale.Area;
+        Utils.DrawBlack();
+        GUI.DrawTexture(area, UiScale.PixelArtTexture(background, area.width, area.height, backgroundCanvas),
             ScaleMode.StretchToFill, false);
 
         Vector2 mouseGui = Event.current != null ? GuiInput.PointerPosition(Event.current) : Vector2.zero;
@@ -799,7 +806,7 @@ public class CreateCharacter : MonoBehaviour
                 int texWidth = tex.width * 5 / 6;
                 
                 // Draw portrait
-                Rect headRect = new Rect(screenX(217), screenY(20 + 35 * i), screenX(texWidth), screenY(tex.height));
+                Rect headRect = new Rect(screenX(217), screenY(20 + 35 * i), spanX(texWidth), screenY(tex.height));
                 GUI.DrawTexture(headRect, UiScale.PixelArtTexture(tex, headRect.width, headRect.height));
             }
             
@@ -808,7 +815,7 @@ public class CreateCharacter : MonoBehaviour
             {
                 Texture2D ht = headsTex[(PlayerData.sData.female ? 5 : 0) + hi];
                 int tw = ht.width * 5 / 6;
-                Rect portraitR = new Rect(screenX(217), screenY(20 + 35 * hi), screenX(tw), screenY(ht.height));
+                Rect portraitR = new Rect(screenX(217), screenY(20 + 35 * hi), spanX(tw), screenY(ht.height));
                 if (PointerSelects(portraitR, mouseGui))
                 {
                     PointerSelect(ref PlayerData.sData.portrait, hi);
@@ -920,7 +927,7 @@ public class CreateCharacter : MonoBehaviour
         if (rollState > ERollState.Portrait)
         {
             Texture2D tex = buttons[(PlayerData.sData.female ? 22 : 17) + PlayerData.sData.portrait];
-            Rect chosenRect = new Rect(screenX(34), screenY(48), screenX(tex.width) * 0.833f, screenY(tex.height));
+            Rect chosenRect = new Rect(screenX(34), screenY(48), spanX(tex.width) * 0.833f, screenY(tex.height));
             GUI.DrawTexture(chosenRect, UiScale.PixelArtTexture(tex, chosenRect.width, chosenRect.height));
         }
 
@@ -948,13 +955,13 @@ public class CreateCharacter : MonoBehaviour
             {
                 // the sex proposed first is on top
                 bool firstFemale = femaleFirst;
-                if (GuiInput.TryConsumeClickInRect(new Rect(screenX(207), screenY(93), screenX(67), screenY(16))))
+                if (GuiInput.TryConsumeClickInRect(new Rect(screenX(207), screenY(93), spanX(67), screenY(16))))
                 {
                     ChooseSex(firstFemale);
                     Utils.PlayClip2d(makeSelection);
                     ++rollState;
                 }
-                else if (GuiInput.TryConsumeClickInRect(new Rect(screenX(207), screenY(113), screenX(67), screenY(16))))
+                else if (GuiInput.TryConsumeClickInRect(new Rect(screenX(207), screenY(113), spanX(67), screenY(16))))
                 {
                     ChooseSex(!firstFemale);
                     Utils.PlayClip2d(makeSelection);
@@ -966,13 +973,13 @@ public class CreateCharacter : MonoBehaviour
             {
                 // the hand proposed first is on top
                 bool firstLeft = leftFirst;
-                if (GuiInput.TryConsumeClickInRect(new Rect(screenX(207), screenY(93), screenX(67), screenY(16))))
+                if (GuiInput.TryConsumeClickInRect(new Rect(screenX(207), screenY(93), spanX(67), screenY(16))))
                 {
                     ChooseHand(firstLeft);
                     Utils.PlayClip2d(makeSelection);
                     ++rollState;
                 }
-                else if (GuiInput.TryConsumeClickInRect(new Rect(screenX(207), screenY(113), screenX(67), screenY(16))))
+                else if (GuiInput.TryConsumeClickInRect(new Rect(screenX(207), screenY(113), spanX(67), screenY(16))))
                 {
                     ChooseHand(!firstLeft);
                     Utils.PlayClip2d(makeSelection);
@@ -985,7 +992,7 @@ public class CreateCharacter : MonoBehaviour
             {
                 int bx = 170 + 74 * (i & 1);
                 int by = 32 + 20 * (i / 2);
-                if (!GuiInput.TryConsumeClickInRect(new Rect(screenX(bx), screenY(by), screenX(67), screenY(16))))
+                if (!GuiInput.TryConsumeClickInRect(new Rect(screenX(bx), screenY(by), spanX(67), screenY(16))))
                     continue;
                 PlayerData.sData.playerClass = (EPlayerClass)i;
                 PlayerObject.LoadSkills();
@@ -1007,7 +1014,7 @@ public class CreateCharacter : MonoBehaviour
                 {
                     int bx = 170 + 74 * (i & 1);
                     int by = 37 + 20 * (i / 2);
-                    if (!GuiInput.TryConsumeClickInRect(new Rect(screenX(bx), screenY(by), screenX(67), screenY(16))))
+                    if (!GuiInput.TryConsumeClickInRect(new Rect(screenX(bx), screenY(by), spanX(67), screenY(16))))
                         continue;
                     skillChoiceIndex = i;
                     Utils.PlayClip2d(diceRoll);
@@ -1026,7 +1033,7 @@ public class CreateCharacter : MonoBehaviour
             {
                 Texture2D headTex = headsTex[(PlayerData.sData.female ? 5 : 0) + i];
                 int texWidth = headTex.width * 5 / 6;
-                Rect pr = new Rect(screenX(217), screenY(20 + 35 * i), screenX(texWidth), screenY(headTex.height));
+                Rect pr = new Rect(screenX(217), screenY(20 + 35 * i), spanX(texWidth), screenY(headTex.height));
                 if (GuiInput.TryConsumeClickInRect(pr))
                 {
                     PlayerData.sData.portrait = i;
@@ -1037,7 +1044,7 @@ public class CreateCharacter : MonoBehaviour
             }
             break;
         case ERollState.Difficulty:
-            if (GuiInput.TryConsumeClickInRect(new Rect(screenX(207), screenY(93), screenX(67), screenY(16))))
+            if (GuiInput.TryConsumeClickInRect(new Rect(screenX(207), screenY(93), spanX(67), screenY(16))))
             {
                 PlayerData.sData.easy = false;
                 Utils.PlayClip2d(makeSelection);
@@ -1046,7 +1053,7 @@ public class CreateCharacter : MonoBehaviour
                 EditorApplication.ExecuteMenuItem("Window/General/Game");
 #endif
             }
-            else if (GuiInput.TryConsumeClickInRect(new Rect(screenX(207), screenY(113), screenX(67), screenY(16))))
+            else if (GuiInput.TryConsumeClickInRect(new Rect(screenX(207), screenY(113), spanX(67), screenY(16))))
             {
                 PlayerData.sData.easy = true;
                 Utils.PlayClip2d(makeSelection);
@@ -1057,13 +1064,13 @@ public class CreateCharacter : MonoBehaviour
             }
             break;
         case ERollState.Keep:
-            if (GuiInput.TryConsumeClickInRect(new Rect(screenX(207), screenY(93), screenX(67), screenY(16))))
+            if (GuiInput.TryConsumeClickInRect(new Rect(screenX(207), screenY(93), spanX(67), screenY(16))))
             {
                 keepChar = true;
                 Utils.PlayClip2d(startGame);
                 ++rollState;
             }
-            else if (GuiInput.TryConsumeClickInRect(new Rect(screenX(207), screenY(113), screenX(67), screenY(16))))
+            else if (GuiInput.TryConsumeClickInRect(new Rect(screenX(207), screenY(113), spanX(67), screenY(16))))
             {
                 Utils.PlayClip2d(cancelSelection);
                 rollState = ERollState.Sex;

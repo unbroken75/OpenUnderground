@@ -113,15 +113,15 @@ public class Inventory : MonoBehaviour
 
     public static Inventory sInv;
 
-    /// <summary>Top of the panel; every place on it is measured from here.</summary>
-    private const int PanelTop = PlayerPanelState.PanelMargin;
+    /// <summary>Top of the panel; every place on it is measured from here. Its height counts the hints under it.</summary>
+    private static float PanelTop => PlayerPanelState.SlideTop(sInv != null ? sInv.lerpIn : 1f, 632f + PanelExtra);
 
-    /// <summary>How far the panel slides in: its width, 83 pixels at 3x, and the side margin.</summary>
-    public const float InvSlide = PlayerPanelState.PanelMargin + 3 * 83;
+    /// <summary>How far the panel slides in: its width, 83 pixels at 3x, the side margin and the room left free on a wide screen.</summary>
+    public static float InvSlide => PlayerPanelState.PanelMargin + 3 * 83 + UiScale.SideGap;
 
     private int ix = 15;
     // 75 rows of the panel down, the top of the first row of slots, and the four rows the panel is lengthened by above it
-    private int iy = PanelTop + 284;
+    private float iy => PanelTop + 284;
 
     // The panel is four of its rows longer than the original's (mod 160): the rows 62-74, the leather between the
     // grey stones and the first row of slots, are drawn seventeen rows high, so the open container's picture above the
@@ -277,7 +277,7 @@ public class Inventory : MonoBehaviour
 
     public void GetInventoryPanelLayout(out float panelLeft, out float invSlidePixels)
     {
-        invSlidePixels = lerpIn * InvSlide;
+        invSlidePixels = PlayerPanelState.SlideAcross(lerpIn) * InvSlide;
         panelLeft = UiScale.Width - invSlidePixels;
     }
 
@@ -530,7 +530,7 @@ public class Inventory : MonoBehaviour
 
     // The top text's box: its width, and where its last line ends, 20 reference pixels into the panel.
     private const float TopTextWidth = 240;
-    private const float TopTextBottom = PanelTop + 20;
+    private static float TopTextBottom => PanelTop + 20;
     // How far above the screen's top a line's box may start: a line of this font has 3.5 reference pixels of air
     // above its capitals, so the letters stay whole, and the text covers less of the shoulder slots (the user, 26
     // December 2026).
@@ -546,7 +546,7 @@ public class Inventory : MonoBehaviour
         float f = UiScale.Factor;
         // measured as it is drawn: the scaled font does not wrap as the reference one does
         float height = UiScale.Style(descriptionStyle).CalcHeight(new GUIContent(text), TopTextWidth * f) / f;
-        float y = Mathf.Max(-TopTextRise, TopTextBottom - height);
+        float y = Mathf.Max(PanelTop - PlayerPanelState.PanelMargin - TopTextRise, TopTextBottom - height);
         Utils.DropShadowText(text, UiScale.Width - invPosition + ix, y, TopTextWidth, height + 2, descriptionStyle);
     }
 
@@ -1643,13 +1643,13 @@ public class Inventory : MonoBehaviour
     /// <summary>The panel in screen pixels; everything else here is in reference pixels (UiScale).</summary>
     public Rect GetPanelGuiRectForOutsideClick()
     {
-        return UiScale.R(GetInventoryPanelScreenRect(lerpIn * InvSlide));
+        return UiScale.R(GetInventoryPanelScreenRect(PlayerPanelState.SlideAcross(lerpIn) * InvSlide));
     }
 
     /// <summary>Same horizontal slide distance as <see cref="GetPanelGuiRectForOutsideClick"/>.</summary>
     public float GetCurrentInventoryPanelInvPosition()
     {
-        return lerpIn * InvSlide;
+        return PlayerPanelState.SlideAcross(lerpIn) * InvSlide;
     }
 
     public bool IsGuiMouseOverInventoryPanelGui(Vector2 guiMouse)
@@ -5164,7 +5164,7 @@ public class Inventory : MonoBehaviour
                     }
                 }
 
-                float invMousePx = lerpIn * InvSlide;
+                float invMousePx = PlayerPanelState.SlideAcross(lerpIn) * InvSlide;
 
                 // When true, run mouse hit-tests and button handling on the panel (paperdoll before stuff grid). Gamepad path ignores this.
                 // Also handle clicks over the panel when LastActiveDevice is still Gamepad (hybrid input) so RMB/LMB are not dropped.
@@ -7371,7 +7371,7 @@ public class Inventory : MonoBehaviour
         if (lerpIn > 0.001f)
         {
             // draw the inventory
-            float invPosition = lerpIn * InvSlide;
+            float invPosition = PlayerPanelState.SlideAcross(lerpIn) * InvSlide;
 
             // panel
             {

@@ -116,6 +116,48 @@ public static class UiScale
     /// <summary>The screen's height in reference pixels.</summary>
     public static float Height => Screen.height / Factor;
 
+    /// <summary>The setting Interface on wide screens, a place in <see cref="WideScreenNames"/>.</summary>
+    public const string WideScreenKey = "Options_InterfaceWideScreen";
+
+    public static readonly string[] WideScreenNames = { "Full screen", "Centered" };
+
+    /// <summary>
+    /// What the setting is until the player chooses: centred on a screen of 21:9 or wider, where the edges are far away
+    /// (the user's choice, 2 January 2027). It goes with the screen as it is now, a window resized included.
+    /// </summary>
+    public static int DefaultWideScreen => Screen.width * 9 >= Screen.height * 21 ? 1 : 0;
+
+    // read many times a frame, as Factor is: read once, and kept in step by GameOptions.Apply(); -1 while nothing is chosen
+    private static int? wideScreen;
+
+    /// <summary>Whether the interface keeps to the middle of a wide screen. Setting it changes the copy kept, not the preference.</summary>
+    public static bool Centred
+    {
+        get
+        {
+            int chosen = wideScreen ??= PlayerPrefs.GetInt(WideScreenKey, -1);
+            return (chosen < 0 ? DefaultWideScreen : chosen) == 1;
+        }
+        set => wideScreen = value ? 1 : 0;
+    }
+
+    /// <summary>
+    /// The room left free at each side of the screen, in reference pixels: 0 unless the player wants the interface
+    /// centred and the screen is wider than 16:9, the shape it is laid out for. What hangs from the left and right edges
+    /// adds it to its place; what is centred does not need it.
+    /// </summary>
+    public static float SideGap => Centred ? Mathf.Max(0f, Mathf.Round((Width - Height * RefWidth / RefHeight) / 2f)) : 0f;
+
+    /// <summary>The screen without the room left free at its sides, in screen pixels: for a page that fills the screen.</summary>
+    public static Rect Area
+    {
+        get
+        {
+            float gap = Mathf.Round(S(SideGap));
+            return new Rect(gap, 0f, Screen.width - 2f * gap, Screen.height);
+        }
+    }
+
     public static float S(float referencePixels)
     {
         return referencePixels * Factor;

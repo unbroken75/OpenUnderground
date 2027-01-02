@@ -874,6 +874,14 @@ public class MapScreen : MonoBehaviour
         highlightedNote = null;
     }
 
+    // The page fills the screen, or the middle of a wide one (UiScale.Area); its height is the screen's.
+    private static float PageLeft => UiScale.Area.x;
+    private static float PageRight => UiScale.Area.xMax;
+    private static float PageWidth => UiScale.Area.width;
+
+    /// <summary>The quill's tip across the page, in map pixels.</summary>
+    private float QuillMapX => (quillX - PageLeft) * 320.0f / PageWidth;
+
     /// <summary>
     /// How far the pad's stick moves the quill in this frame, in screen pixels: by time, not by frame, and
     /// in proportion to the screen, so it feels the same at any frame rate and on any monitor.
@@ -886,7 +894,7 @@ public class MapScreen : MonoBehaviour
             return Vector2.zero;
         }
         // 30% of the tilt is 30% of the speed (the user's, 9 November 2026)
-        float speed = Mathf.Min(1f, tilt) * Screen.width / QuillCrossSeconds;
+        float speed = Mathf.Min(1f, tilt) * PageWidth / QuillCrossSeconds;
         // a stall of the game is not a leap of the quill
         return stick / tilt * speed * Mathf.Min(deltaTime, 0.1f);
     }
@@ -901,7 +909,7 @@ public class MapScreen : MonoBehaviour
         {
             return r;
         }
-        return new Rect(note.x * Screen.width / 320.0f, note.y * Screen.height / 200.0f, 8.0f * Screen.width / 320.0f,
+        return new Rect(PageLeft + note.x * PageWidth / 320.0f, note.y * Screen.height / 200.0f, 8.0f * PageWidth / 320.0f,
             4.0f * Screen.height / 200.0f);
     }
 
@@ -958,7 +966,7 @@ public class MapScreen : MonoBehaviour
         }
         else
         {
-            MapNote here = new MapNote { x = quillX * 320.0f / Screen.width, y = quillY * 200.0f / Screen.height };
+            MapNote here = new MapNote { x = QuillMapX, y = quillY * 200.0f / Screen.height };
             index = direction > 0
                 ? notes.FindIndex(n => ReadingOrder(n, here) > 0)
                 : notes.FindLastIndex(n => ReadingOrder(n, here) < 0);
@@ -977,21 +985,21 @@ public class MapScreen : MonoBehaviour
 
     private Rect MapLevelCornerRectUp()
     {
-        float xs = Screen.width / 320f;
+        float xs = PageWidth / 320f;
         float ys = Screen.height / 200f;
         const float rw = 36f;
         const float rh = 30f;
-        return new Rect(Screen.width - rw * xs - 2f * xs, 2f * ys, rw * xs, rh * ys);
+        return new Rect(PageRight - rw * xs - 2f * xs, 2f * ys, rw * xs, rh * ys);
     }
 
     private Rect MapLevelCornerRectDown()
     {
-        float xs = Screen.width / 320f;
+        float xs = PageWidth / 320f;
         float ys = Screen.height / 200f;
         const float rw = 36f;
         const float rh = 30f;
         float h = rh * ys;
-        return new Rect(Screen.width - rw * xs - 2f * xs, Screen.height - h - 2f * ys, rw * xs, h);
+        return new Rect(PageRight - rw * xs - 2f * xs, Screen.height - h - 2f * ys, rw * xs, h);
     }
 
     /// <summary>Top/bottom parchment corner arrows: previous/next map page (mouse). Gamepad still uses d-pad.
@@ -1051,7 +1059,7 @@ public class MapScreen : MonoBehaviour
             // the top of its text (drawn 10 pixels above its y) sits on the quill's tip, and one screen pixel more,
             // so that it always moves; never upward (the user's, 9 November 2026). From there it moves only as far
             // as the quill moves.
-            grabX = quillX * 320.0f / Screen.width - currentNote.x;
+            grabX = QuillMapX - currentNote.x;
             grabY = Mathf.Min(quillY * 200.0f / Screen.height - currentNote.y, -10.0f * 200.0f / Screen.height)
                 - 200.0f / Screen.height;
 #if UNITY_EDITOR
@@ -1067,7 +1075,7 @@ public class MapScreen : MonoBehaviour
             else
             {
                 // a new note starts at the quill's tip
-                currentNote = new MapNote { x = quillX * 320.0f / Screen.width, y = quillY * 200.0f / Screen.height };
+                currentNote = new MapNote { x = QuillMapX, y = quillY * 200.0f / Screen.height };
                 grabX = 0f;
                 grabY = 0f;
                 initialNoteText = "";
@@ -1088,7 +1096,7 @@ public class MapScreen : MonoBehaviour
     private bool QuillOnCloseButton()
     {
         Rect closeButton = new Rect(269, 151, 37, 23);
-        int qx = quillX * 320 / Screen.width;
+        int qx = (int)QuillMapX;
         int qy = quillY * 200 / Screen.height;
         return closeButton.Contains(new Vector2(qx, qy));
     }
@@ -1096,13 +1104,13 @@ public class MapScreen : MonoBehaviour
     /// <summary>The quill's tip in map pixels, 320 x 200 from the top left.</summary>
     private Vector2 QuillOnMap()
     {
-        return new Vector2(quillX * 320.0f / Screen.width, quillY * 200.0f / Screen.height);
+        return new Vector2(QuillMapX, quillY * 200.0f / Screen.height);
     }
 
     /// <summary>The quill to a point of the page, in map pixels.</summary>
     private void PutQuill(Vector2 mapPoint)
     {
-        quillX = Mathf.Clamp(Mathf.RoundToInt(mapPoint.x * Screen.width / 320.0f), 0, Screen.width);
+        quillX = Mathf.Clamp(Mathf.RoundToInt(PageLeft + mapPoint.x * PageWidth / 320.0f), (int)PageLeft, (int)PageRight);
         quillY = Mathf.Clamp(Mathf.RoundToInt(mapPoint.y * Screen.height / 200.0f), 0, Screen.height);
         quillRestX = 0f;
         quillRestY = 0f;
@@ -1120,7 +1128,7 @@ public class MapScreen : MonoBehaviour
         if (Cheats.sCheats == null)
             return;
 
-        float px = quillX * 320.0f / Screen.width;
+        float px = QuillMapX;
         float py = 200.0f - quillY * 200.0f / Screen.height;
         int tileX = Mathf.FloorToInt((px - 32.0f) / 3.0f);
         int tileY = Mathf.FloorToInt((py - 6.0f) / 3.0f);
@@ -1269,7 +1277,7 @@ public class MapScreen : MonoBehaviour
                 && GameInput.CurrentMouse != null)
             {
                 Vector2 mp = GameInput.CurrentMouse.position.ReadValue();
-                quillX = Mathf.Clamp((int)mp.x, 0, Screen.width);
+                quillX = Mathf.Clamp((int)mp.x, (int)PageLeft, (int)PageRight);
                 quillY = Mathf.Clamp(Screen.height - (int)mp.y, 0, Screen.height);
             }
             else
@@ -1282,7 +1290,7 @@ public class MapScreen : MonoBehaviour
                 int dy = (int)quillRestY;
                 quillRestX -= dx;
                 quillRestY -= dy;
-                quillX = Mathf.Clamp(quillX + dx, 0, Screen.width);
+                quillX = Mathf.Clamp(quillX + dx, (int)PageLeft, (int)PageRight);
                 quillY = Mathf.Clamp(quillY + dy, 0, Screen.height);
             }
 
@@ -1333,7 +1341,8 @@ public class MapScreen : MonoBehaviour
                     if (!KeyboardGUI.ConsumeMapPrimaryClickSuppression())
                     {
                         Vector2 guiMouse = GuiInput.ScreenToGuiMouse(GameInput.CurrentMouse.position.ReadValue());
-                        if (!TryConsumeMapLevelCornerClick(guiMouse))
+                        // nothing beside the page, where the quill stops at its edge
+                        if (UiScale.Area.Contains(guiMouse) && !TryConsumeMapLevelCornerClick(guiMouse))
                             TryApplyMapPrimaryAction();
                     }
                 }
@@ -1346,13 +1355,13 @@ public class MapScreen : MonoBehaviour
                     // the text is written, to the on-screen keys too, and the note landed wherever it was at the
                     // confirm (the user's, 26 December 2026). The hold follows the pointer instead, so that the
                     // pad's stick, if it takes over, moves the note from where it is.
-                    grabX = quillX * 320.0f / Screen.width - currentNote.x;
+                    grabX = QuillMapX - currentNote.x;
                     grabY = quillY * 200.0f / Screen.height - currentNote.y;
                 }
                 else
                 {
                     // a note picked up moves with the quill, the only way to move one; with the pad a new one too
-                    currentNote.x = quillX * 320.0f / Screen.width - grabX;
+                    currentNote.x = QuillMapX - grabX;
                     currentNote.y = quillY * 200.0f / Screen.height - grabY;
                 }
             }
@@ -1382,9 +1391,9 @@ public class MapScreen : MonoBehaviour
         mapPage = mapPages[selectedPage];
 
         // move the quill near the player
-        float xScale = Screen.width / 320.0f;
+        float xScale = PageWidth / 320.0f;
         float yScale = Screen.height / 200.0f;
-        quillX = (int) (xScale * (32 + PlayerObject.Player.transform.position.x));
+        quillX = (int) (PageLeft + xScale * (32 + PlayerObject.Player.transform.position.x));
         quillY = Screen.height - (int) (yScale * (9 + PlayerObject.Player.transform.position.z));
         quillRestX = 0f;
         quillRestY = 0f;
@@ -1482,8 +1491,8 @@ public class MapScreen : MonoBehaviour
 
     private void DrawLegend(Texture2D[] icons, string[] labels, GUIStyle labelStyle)
     {
-        float w = 32.0f * Screen.width / 320;
-        float x = Screen.width - w;
+        float w = 32.0f * PageWidth / 320;
+        float x = PageRight - w;
         float k = labelStyle.fontSize;
         if (icons != null && labels != null && icons.Length == labels.Length)
         {
@@ -1532,8 +1541,8 @@ public class MapScreen : MonoBehaviour
     private void DrawPadLegendLine(int line, string label, Texture2D picture, GUIStyle labelStyle,
         params UnityEngine.InputSystem.InputAction[] actions)
     {
-        float w = 32.0f * Screen.width / 320;
-        float x = Screen.width - w;
+        float w = 32.0f * PageWidth / 320;
+        float x = PageRight - w;
         float k = labelStyle.fontSize;
         float y = 0.6f * Screen.height + 1.2f * k * line;
         if (picture != null)
@@ -1553,8 +1562,8 @@ public class MapScreen : MonoBehaviour
     /// <summary>One line of the legend whose control has no picture: its name on the grey pad key, where the pictures go.</summary>
     private void DrawPadKeyLegend(string control, string label, GUIStyle labelStyle)
     {
-        float w = 32.0f * Screen.width / 320;
-        float x = Screen.width - w;
+        float w = 32.0f * PageWidth / 320;
+        float x = PageRight - w;
         float k = labelStyle.fontSize;
         float y = 0.6f * Screen.height;
         GUIStyle name = new GUIStyle(labelStyle) { alignment = TextAnchor.MiddleCenter };
@@ -1620,9 +1629,15 @@ public class MapScreen : MonoBehaviour
                 mapPage.Retint(selectedPage);
             }
 
-            GUI.DrawTexture(mapRect, UiScale.PixelArtTexture(mapPage.bg, mapRect.width, mapRect.height, pageCanvas));
+            // beside the page, the colour it has round its torn edge: its corner pixel, over the whole screen
+            Rect page = UiScale.Area;
+            if (page.width < mapRect.width)
+            {
+                GUI.DrawTextureWithTexCoords(mapRect, mapPage.bg, new Rect(0.5f / 320.0f, 0.5f / 200.0f, 0.0f, 0.0f));
+            }
+            GUI.DrawTexture(page, UiScale.PixelArtTexture(mapPage.bg, page.width, page.height, pageCanvas));
 
-            float xScale = Screen.width / 320.0f;
+            float xScale = PageWidth / 320.0f;
             float yScale = Screen.height / 200.0f;
 
             // the player icon showing facing direction
@@ -1641,7 +1656,7 @@ public class MapScreen : MonoBehaviour
                     // the point lay 3.5 page pixels ahead, more than the whole tile just drawn (fix 739, the user's
                     // choice of 8 December 2026)
                     Vector2 middle = SwordMiddle(directionIndex);
-                    float px = xScale * (32 + PlayerObject.Player.transform.position.x - middle.x);
+                    float px = PageLeft + xScale * (32 + PlayerObject.Player.transform.position.x - middle.x);
                     float py = yScale * (6 + PlayerObject.Player.transform.position.z - middle.y) + newPinHeight;
 
                     GUI.DrawTexture(new Rect(px, Screen.height - py, newPinWidth, newPinHeight),
@@ -1652,7 +1667,7 @@ public class MapScreen : MonoBehaviour
             GUIStyle style = new GUIStyle { font = font, normal = { textColor = textColor }, fontSize = 10 * Screen.height / 200, fontStyle = FontStyle.Italic };
 
             string pageName = selectedPage == MapNotebook.Page ? "Notebook" : $"Level {selectedPage}";
-            GUI.Label(new Rect(255.0f / 320.0f * Screen.width, 7.0f / 200.0f * Screen.height, style.fontSize, style.fontSize), pageName, style);
+            GUI.Label(new Rect(PageLeft + 255.0f / 320.0f * PageWidth, 7.0f / 200.0f * Screen.height, style.fontSize, style.fontSize), pageName, style);
 
             style.fontStyle = FontStyle.Normal;
             style.fontSize = 5 * Screen.height / 200;
@@ -1682,8 +1697,8 @@ public class MapScreen : MonoBehaviour
             foreach (var note in mapPage.notes)
             {
                 Vector2 size = style.CalcSize(new GUIContent(note.note));
-                Rect text = new Rect(note.x * Screen.width / 320.0f, note.y * Screen.height / 200.0f - 10.0f,
-                    Mathf.Max(size.x, 8.0f * Screen.width / 320.0f), size.y);
+                Rect text = new Rect(PageLeft + note.x * PageWidth / 320.0f, note.y * Screen.height / 200.0f - 10.0f,
+                    Mathf.Max(size.x, 8.0f * PageWidth / 320.0f), size.y);
                 noteRects[note] = new Rect(text.x - noteMargin, text.y - noteMargin, text.width + 2 * noteMargin, text.height + 2 * noteMargin);
             }
 
@@ -1692,7 +1707,7 @@ public class MapScreen : MonoBehaviour
                 if (note != currentNote)
                 {
                     style.normal.textColor = note == highlightedNote ? highlightedTextColor : textColor;
-                    GUI.Label(new Rect(note.x * Screen.width / 320.0f, note.y * Screen.height / 200.0f - 10.0f, 100, 20), note.note, style);
+                    GUI.Label(new Rect(PageLeft + note.x * PageWidth / 320.0f, note.y * Screen.height / 200.0f - 10.0f, 100, 20), note.note, style);
                 }
             }
             
@@ -1706,7 +1721,7 @@ public class MapScreen : MonoBehaviour
             if (currentNote != null)
             {
                 style.normal.textColor = highlightedTextColor;
-                GUI.Label(new Rect(currentNote.x * Screen.width / 320.0f, currentNote.y * Screen.height / 200.0f - 10.0f, 100, 20), currentNote.note, style);
+                GUI.Label(new Rect(PageLeft + currentNote.x * PageWidth / 320.0f, currentNote.y * Screen.height / 200.0f - 10.0f, 100, 20), currentNote.note, style);
             }
 
             if (currentNote != null)

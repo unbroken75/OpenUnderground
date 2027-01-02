@@ -21,6 +21,16 @@ public static class PlayerPanelState
     /// </summary>
     public const int PanelMargin = 12;
 
+    // A panel slides in from the side of the screen it stands at, and from the top where the interface is kept to the
+    // middle of a wide screen (UiScale.SideGap): the way from the side is long there (the user's choice, 2 January 2027).
+
+    /// <summary>How much of its way from the side a panel has made when it is open by lerpIn, 0 to 1.</summary>
+    public static float SlideAcross(float lerpIn) => UiScale.SideGap > 0f ? 1f : lerpIn;
+
+    /// <summary>The top of a panel this tall when it is open by lerpIn, 0 to 1, in reference pixels.</summary>
+    public static float SlideTop(float lerpIn, float height) =>
+        UiScale.SideGap > 0f ? PanelMargin - (1f - lerpIn) * (PanelMargin + height) : PanelMargin;
+
     public static bool IsExploringMagic => ActivePanel == EPlayerPanel.Magic;
     public static bool IsExploringInventory => ActivePanel == EPlayerPanel.Inventory;
 

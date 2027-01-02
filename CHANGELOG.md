@@ -2,6 +2,8 @@
 
 ## Next release
 
+- On a screen wider than 16:9 the interface can stand in the middle, where it is read without turning your head: the flasks, the compass, the panels and the menus, which are no longer stretched. It does so by itself from 21:9 up; *Interface on wide screens*, in the display options, changes it. The title menu has the same sharp rock behind it as the other title pages.
+
 - The tutorial tells more, each thing the first time it is of use: bags, weapons and armor, runes, items that belong to someone, talking and bartering, swimming and what the water takes, why you slow down in a fight, the map, lights, food and sleep, sprinting, walking quietly, tracking, repairing and the quicksave. A hint stays until you have done what it says, and an option turns them off.
 
 - When a fight, an alarm or a talk ends and silence follows, the music fades out instead of being cut. A track of your own, an mp3 for instance, fades under the one that follows.

@@ -53,7 +53,9 @@ public sealed class GameOption
     /// <summary>What the original game does, written after "Classic:" in the detail panel; null where there is nothing to say.</summary>
     public readonly string Original;
     public readonly EOptionKind Kind;
-    public readonly float Default;
+    public float Default => defaultNow != null ? defaultNow() : defaultValue;
+    /// <summary>Whether <see cref="Default"/> goes with the machine, the shape of its screen for instance.</summary>
+    public bool DefaultCanChange => defaultNow != null;
     public readonly float Min;
     public readonly float Max;
     public readonly float Step;
@@ -69,11 +71,15 @@ public sealed class GameOption
     /// <summary>What the detail panel writes for <see cref="Link"/>.</summary>
     public readonly string LinkText;
     private readonly Func<float, string> format;
+    private readonly float defaultValue;
+    // for a default that goes with the machine it runs on, in place of defaultValue
+    private readonly Func<float> defaultNow;
 
     public GameOption(EOptionSection section, string key, string label, string description, EOptionKind kind,
         float defaultValue, float min = 0f, float max = 1f, float step = 1f, bool storedAsFloat = false,
         Func<float, string> format = null, string original = null, float originalValue = float.NaN, string[] choices = null,
-        EOptionStore store = EOptionStore.Prefs, string link = null, string linkText = null)
+        EOptionStore store = EOptionStore.Prefs, string link = null, string linkText = null,
+        Func<float> defaultNow = null)
     {
         Link = link;
         LinkText = linkText ?? link;
@@ -83,7 +89,8 @@ public sealed class GameOption
         Description = description;
         Original = original;
         Kind = kind;
-        Default = defaultValue;
+        this.defaultValue = defaultValue;
+        this.defaultNow = defaultNow;
         Min = min;
         Max = max;
         Step = step;
@@ -170,6 +177,9 @@ public static class GameOptions
         new(EOptionSection.Display, UiScale.GrowthPrefsKey, "Interface scale above 1080p",
             "How much the panels and the text grow on a screen larger than 1920x1080. At 0% they keep the size they have at 1920x1080; at 100% they grow with the screen, up to twice that size. Smaller screens are not affected.",
             EOptionKind.Slider, UiScale.DefaultGrowthPercent, 0f, 100f, 10f, format: v => Mathf.RoundToInt(v) + "%"),
+        new(EOptionSection.Display, UiScale.WideScreenKey, "Interface on wide screens",
+            "Where the interface stands on a screen wider than 16:9.\n<b>Full screen:</b> the flasks, the compass and the panels at the edges of the screen, the menus over the whole of it.\n<b>Centered:</b> all of them within a 16:9 area in the middle, so they can be read without turning your head. The view still fills the screen. The default on a screen of 21:9 or wider.\nOn a 16:9 screen, or a narrower one, it changes nothing.",
+            EOptionKind.Choice, 0f, choices: UiScale.WideScreenNames, defaultNow: () => UiScale.DefaultWideScreen),
         new(EOptionSection.Display, UiScale.PixelArtKey, "Pixel art",
             "How the original's pictures in the panels and the spell icons are drawn.\n<b>Smooth:</b> every row of their pixels looks the same height, and their outlines are softened by a pixel.\n<b>Medium:</b> the rows look the same height, the outlines are cut sharp.\n<b>Sharp:</b> every pixel cut sharp, at any size: at 1920x1080 the panels' rows come out a screen pixel taller and shorter in turn, above 1080p the pixels of slightly uneven sizes.\nThe Pixel art key, F2 unless changed in CONTROLS, steps through them in play.",
             EOptionKind.Choice, (float)UiScale.DefaultPixelArt, choices: UiScale.PixelArtNames),
@@ -715,6 +725,10 @@ public static class GameOptions
         {
             UiScale.PixelArt = (UiScale.EPixelArt)Mathf.RoundToInt(Get(o));
         }
+        else if (o.Key == UiScale.WideScreenKey)
+        {
+            UiScale.Centred = Get(o) > 0.5f;
+        }
     }
 
     /// <summary>Called every frame the menu is open: puts a new soundfont into effect once the list is still.</summary>
@@ -878,6 +892,12 @@ public static class GameOptions
         {
             // the screen's rows are no keys: Unity keeps the mode and size, ScreenOptions the sizes remembered
             if (o.Kind == EOptionKind.Page || o.Store == EOptionStore.Screen)
+            {
+                continue;
+            }
+            // a default that goes with the machine stays one until the player chooses: written here, the next screen would
+            // find this one's
+            if (o.DefaultCanChange && !PlayerPrefs.HasKey(o.Key))
             {
                 continue;
             }

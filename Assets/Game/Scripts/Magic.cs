@@ -260,7 +260,8 @@ public class Magic : MonoBehaviour
     // of the shelf at 3.6, rounded, and stands as far from the bottom edge as the panels from the
     // top.
     private const float FlaskWidth = 3 * 24;
-    private const float HudRowX = PlayerPanelState.PanelMargin + FlaskWidth + 10;
+    private static float FlaskX => PlayerPanelState.PanelMargin + UiScale.SideGap;
+    private static float HudRowX => FlaskX + FlaskWidth + 10;
     private const int HudRowHeight = 58;
     private const float HudRowFromBottom = PlayerPanelState.PanelMargin + HudRowHeight;
 
@@ -304,7 +305,7 @@ public class Magic : MonoBehaviour
     public static float HudRowTop => UiScale.Height - HudRowFromBottom;
 
     /// <summary>Top of the magic panel; every place on it is measured from here.</summary>
-    private const float PanelTop = PlayerPanelState.PanelMargin;
+    private float PanelTop => PlayerPanelState.SlideTop(lerpIn, 484f + 70f);
 
     /// <summary>Runes laid out on the shelf, ready to cast. Persisted via MagicSaveData.runeShelf.</summary>
     private readonly List<int> spellInProgress = new();
@@ -1716,7 +1717,7 @@ public class Magic : MonoBehaviour
         if (lerpIn < 0.02f)
             return default;
         const float kExtendedInvPosition = 16f + 4f * 60f;
-        float invPosition = lerpIn * kExtendedInvPosition - kExtendedInvPosition + PlayerPanelState.PanelMargin;
+        float invPosition = PlayerPanelState.SlideAcross(lerpIn) * (kExtendedInvPosition + UiScale.SideGap) - kExtendedInvPosition + PlayerPanelState.PanelMargin;
         Texture2D tex = DataLoader.sDataLoader.panelsTex[1];
         float w = 3 * tex.width;
         float bottom = Mathf.Max(PanelTop + 3.6f * tex.height, PanelTop + 484f + 70f);
@@ -6636,7 +6637,7 @@ public class Magic : MonoBehaviour
             GuiInput.RegisterBlockingRect(GetPanelGuiRectForOutsideClick());
 
             const float kExtendedInvPosition = 16 + 4 * 60;
-            float invPosition = lerpIn * kExtendedInvPosition - kExtendedInvPosition + PlayerPanelState.PanelMargin;
+            float invPosition = PlayerPanelState.SlideAcross(lerpIn) * (kExtendedInvPosition + UiScale.SideGap) - kExtendedInvPosition + PlayerPanelState.PanelMargin;
 
             if (!MapScreen.IsMapScreenVisible())
             {
@@ -6756,7 +6757,7 @@ public class Magic : MonoBehaviour
             // the flasks stand on the bottom of the row, like the shelf, the worn spells and the
             // compass: DrawFlask() draws the base down to flaskY + 21
             int flaskY = Mathf.RoundToInt(UiScale.Height) - (int)(HudRowFromBottom - HudRowHeight) - 21;
-            DrawFlask(PlayerPanelState.PanelMargin, flaskY, 1, manaSegs, manaBubbleTime, magicForbidden);
+            DrawFlask((int)FlaskX, flaskY, 1, manaSegs, manaBubbleTime, magicForbidden);
             DrawRuneShelf(HudRowX, UiScale.Height - HudRowFromBottom);
 
             int numSegs = PlayerData.sData.vitality > 0 ? FlaskSegments(PlayerData.sData.hp, PlayerData.sData.vitality) : 13;
@@ -6764,7 +6765,7 @@ public class Magic : MonoBehaviour
             bool drunk = PlayerData.sData.drunkenness > 0;
             int type = poisoned && !drunk ? 2 : 0;
             Color? dye = drunk ? poisoned ? DrunkAndPoisonedFlask : DrunkFlask : null;
-            float vitalityX = Mathf.RoundToInt(UiScale.Width - PlayerPanelState.PanelMargin - FlaskWidth);
+            float vitalityX = Mathf.RoundToInt(UiScale.Width - FlaskX - FlaskWidth);
             DrawFlask((int)vitalityX, flaskY, type, numSegs, vitalityBubbleTime, dye: dye);
 
             // A click on a flask, with either button, prints its points, as in the original (UW.EXE 0x261ff
@@ -6773,7 +6774,7 @@ public class Magic : MonoBehaviour
             {
                 float flaskHeight = 3 * flaskCopy.height;
                 float flaskTop = flaskY + 21 - flaskHeight;
-                if (HudInfo.Click(UiScale.R(PlayerPanelState.PanelMargin, flaskTop, FlaskWidth, flaskHeight)) >= 0)
+                if (HudInfo.Click(UiScale.R(FlaskX, flaskTop, FlaskWidth, flaskHeight)) >= 0)
                 {
                     Messages.Add(HudInfo.Mana());
                 }
