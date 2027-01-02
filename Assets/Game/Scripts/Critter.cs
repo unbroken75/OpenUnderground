@@ -3943,11 +3943,11 @@ public class Critter : UUObject
             break;
         case EState.ProjectileIdle:
             slot = 0;
-            // A slinger rolls on every tick; another creature with a missile that has moved since its
-            // last shot shoots at once (ShootAtOnceAfter), the user's rule of 24 October 2026.
-            shootsAtOnce = !Slings && HasProjectileWeapon && MovedSinceLastShot();
-            stateTime = Slings || shootsAtOnce ? 0.0f : Random.Range(0.5f, 1.5f);
-            slingWaitTicks = 0;
+            // It rolls on every tick (RollShot()), but one that has moved since its last shot shoots at
+            // once (ShootAtOnceAfter), the user's rule of 24 October 2026.
+            shootsAtOnce = HasProjectileWeapon && MovedSinceLastShot();
+            stateTime = 0.0f;
+            shotWaitTicks = 0;
             ChangeAnimation("Idle");
             PlayerObject.Player.RegisterEncounteredCritter(type, levelIndex, objectIndex, originalHp);
             break;
@@ -4483,7 +4483,7 @@ public class Critter : UUObject
     /// The spell of a cast that starts, as the original picks it. On every tick beyond melee reach it
     /// first rolls the third slot at p in 256 (UW.EXE 0x19ca2, maybe_cast_defensive_spell, AI.C), and
     /// only then, with a clear line, the first two at p in 128, the first eleven times in sixteen (UW.EXE
-    /// 0x19d4f, crit_magik_attack). The remake casts at its own pace (fix 394), so the two rolls become
+    /// 0x19d4f, crit_magik_attack). Here one roll says when it casts (ShotChance), so the two become
     /// shares of the casts: the third slot takes 256 / (768 - 2p) of them, a third for every creature
     /// that has one. -1 for a creature whose clip chooses (Caster).
     /// </summary>
@@ -7327,38 +7327,22 @@ public class Critter : UUObject
                     break;
                 }
                 // A caster backs away while it waits to cast again.
-                if (CastsFromRange && UpdateCombatStep())
+                if (!CastsFromRange || !UpdateCombatStep())
                 {
-                    stateTime -= WorldTime.DeltaTime;
-                    if (stateTime < 0.0f)
-                    {
-                        EndProjectileIdle();
-                    }
-                    break;
+                    TurnTo(GetTargetFootPos(), projectileTurnSpeed, 30.0f);
+                    AdvanceAnim(0.3f);
                 }
-                TurnTo(GetTargetFootPos(), projectileTurnSpeed, 30.0f);
 
                 stateTime -= WorldTime.DeltaTime;
-                if (Slings)
+                if (stateTime < 0.0f)
                 {
-                    AdvanceAnim(0.3f);
-                    if (stateTime < 0.0f && !RollSlingShot())
+                    if (shootsAtOnce || RollShot())
+                    {
+                        EndProjectileIdle();
+                    }
+                    else
                     {
                         stateTime += CombatStepPeriod;
-                    }
-                    else if (stateTime < 0.0f)
-                    {
-                        EndProjectileIdle();
-                    }
-                }
-                else
-                {
-                    // The wait also lasts a loop of the sprite's idle, frames of 0.3 s each, also for a
-                    // creature drawn with a model: not for one that shoots at once.
-                    bool idleLooped = AdvanceAnim(0.3f);
-                    if ((idleLooped || shootsAtOnce) && stateTime < 0.0f)
-                    {
-                        EndProjectileIdle();
                     }
                 }
                 break;
@@ -7574,7 +7558,7 @@ public class Critter : UUObject
 
     private float missileCheckTime;
 
-    /// <summary>Whether the combat stance follows a shot, whose pause TryTakeUpMissile() keeps.</summary>
+    /// <summary>Whether the combat stance follows a shot (TryTakeUpMissile()).</summary>
     private bool stanceAfterShot;
 
     /// <summary>
@@ -7583,14 +7567,13 @@ public class Critter : UUObject
     /// tick, as the original tries its shot on every tick there (UW.EXE 0x19541), instead of
     /// waiting out the stance; one whose last missile met a wall goes on coming closer
     /// (MissileMissed()). Not while it is still backing on, which ends beyond the band's edge
-    /// (BackOnMargin). The stance after a shot is waited out as before, so the creatures fire at the remake's rate, except a slinger, whose
-    /// rate is the original's roll (RollSlingShot()).
+    /// (BackOnMargin). After a shot too: the wait for the next one is the roll's alone (RollShot()). A
+    /// caster that keeps its distance does it only after a shot.
     /// </summary>
     private bool TryTakeUpMissile()
     {
         missileCheckTime -= WorldTime.DeltaTime;
-        if (!HasProjectileWeapon || CastsFromRange || backOnTime > 0.0f || makingRoom || missileCheckTime > 0.0f
-            || (stanceAfterShot && !Slings && !advancingAfterMiss))
+        if (!(HasProjectileWeapon || (CastsFromRange && stanceAfterShot)) || backOnTime > 0.0f || makingRoom || missileCheckTime > 0.0f)
         {
             return false;
         }
@@ -7647,27 +7630,52 @@ public class Critter : UUObject
     private bool Slings => GetProjectileType() == EObjectType.SlingStone;
 
     /// <summary>
-    /// The longest a slinger stands before its shot: 12 ticks, 3 s. Ours, the user's choice of 24
-    /// October 2026 after he saw a goblin stand 8 s: it cuts three waits in ten, and the average
-    /// falls from 2.7 s to 1.8 s for a goblin of type 77, from 3.2 s to 2.0 s for one of 78.
+    /// The longest a creature stands before its shot: 12 ticks, 3 s. The original's wait has no end. Ours,
+    /// the user's choice: of 24 October 2026 for the slingers, after he saw a goblin stand 8 s (it cuts
+    /// three waits in ten, and the average falls from 2.7 s to 1.8 s for a goblin of type 77), and of 2
+    /// January 2027 for the casters, not to make them less dangerous (ShotChance).
     /// </summary>
-    private const int SlingWaitMaxTicks = 12;
-    private int slingWaitTicks;
+    private const int ShotWaitMaxTicks = 12;
+    private int shotWaitTicks;
 
     /// <summary>
-    /// One tick of a slinger's wait: it shoots with a chance of (Dexterity + 1) in 192, on every
-    /// tick it stands seeing and facing its target, so a goblin of type 77 waits 2.7 s on average
-    /// and one of 78 3.2 s (UW.EXE 0x19eab). One that has moved since its last shot shoots at
-    /// once (ShootAtOnceAfter). True when the wait is over: the roll came up, or the shot is no
-    /// longer there to take, in the melee band or out of sight, which EndProjectileIdle() then
-    /// sorts out. The wait has no end in the original, and one in 23 lasted over eight seconds;
-    /// here it ends at SlingWaitMaxTicks.
+    /// The chance, on every tick it stands seeing and facing its target, that a creature starts its shot. A
+    /// slinger: (Dexterity + 1) in 192 (UW.EXE 0x19eab (crit_missile_attack, AI.C)). A caster: first its third
+    /// spell at p in 256, then one of the first two at p in 128, p being its row's (UW.EXE 0x19ca2
+    /// (maybe_cast_defensive_spell), 0x19d4f (crit_magik_attack)). Seen in the original on 2 January 2027: a
+    /// fire elemental or an imp, p 5, casts every 7.7 s on average. Here, with the wait ended at
+    /// ShotWaitMaxTicks, every 4.3 s, the gazer 3.7 and the mages 3.6 to 3.8. The acid slug's cast lasts
+    /// longer here, 1.85 s and not 1.25, so its chance is raised from 3 in 16 to one in three, which gives
+    /// the original's 2.6 s from spit to spit. All the user's choice of that day.
     /// </summary>
-    private bool RollSlingShot()
+    private float ShotChance
     {
-        return MovedSinceLastShot()
-            || ++slingWaitTicks >= SlingWaitMaxTicks
-            || Random.Range(0, 192) <= stats.Dexterity
+        get
+        {
+            if (Slings)
+            {
+                return (stats.Dexterity + 1) / 192.0f;
+            }
+            if (type == EObjectType.AcidSlug)
+            {
+                return 1.0f / 3.0f;
+            }
+            float third = stats.Spells[2] != NoSpell ? SpellChance / 256.0f : 0.0f;
+            float first = CastsFirstSpells ? SpellChance / 128.0f : 0.0f;
+            return third + (1.0f - third) * first;
+        }
+    }
+
+    /// <summary>
+    /// One tick of the wait before a shot. True when it is over: the roll came up (ShotChance), a slinger has
+    /// moved since its last shot (ShootAtOnceAfter), ShotWaitMaxTicks have passed, or the shot is no longer
+    /// there to take, in the melee band or out of sight, which EndProjectileIdle() then sorts out.
+    /// </summary>
+    private bool RollShot()
+    {
+        return (Slings && MovedSinceLastShot())
+            || ++shotWaitTicks >= ShotWaitMaxTicks
+            || Random.value < ShotChance
             || IsWithinMelee(MeleeBand)
             || !CanDoProjectileAttack(-2.0f);
     }

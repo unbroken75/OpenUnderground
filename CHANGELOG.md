@@ -2,6 +2,8 @@
 
 ## Next release
 
+- Creatures that cast from afar take their time between two spells by the original's rule, a chance four times a second, so the next one comes when you do not expect it. An imp or a fire elemental casts a little less often than it did, though still more often than in the original; an acid slug spits more often, as there.
+
 - On a screen wider than 16:9 the interface can stand in the middle, where it is read without turning your head: the flasks, the compass, the panels and the menus, which are no longer stretched. It does so by itself from 21:9 up; *Interface on wide screens*, in the display options, changes it. The title menu has the same sharp rock behind it as the other title pages.
 
 - The tutorial tells more, each thing the first time it is of use: bags, weapons and armor, runes, items that belong to someone, talking and bartering, swimming and what the water takes, why you slow down in a fight, the map, lights, food and sleep, sprinting, walking quietly, tracking, repairing and the quicksave. A hint stays until you have done what it says, and an option turns them off.
